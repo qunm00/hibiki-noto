@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { todayYmd } from "./domain/dateTime";
+  import { formatDateLong, todayYmd } from "./domain/dateTime";
   import EditorHost from "./editor/EditorHost.svelte";
   import { createJournal } from "./services/journal";
   import { type AppSettings, loadSettings, saveSettings } from "./services/settings";
@@ -50,7 +50,7 @@
     </section>
   {:else}
     <header>
-      <h1>hibiki-noto</h1>
+      <h1>{formatDateLong(date)}</h1>
       <div class="toolbar">
         <button type="button" onclick={() => (showDays = !showDays)}>Open day</button>
         <button type="button" onclick={() => (showSettings = !showSettings)}>
