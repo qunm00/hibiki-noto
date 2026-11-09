@@ -59,6 +59,14 @@
     min-height: 60vh;
   }
 
+  .editor-mount :global(.ProseMirror [data-hibiki-block][data-time]) {
+    /* The stamp below is absolutely positioned, so the block must own the
+       containing block. Without this the stamp anchors to `.ProseMirror`
+       (Tiptap gives it `position: relative`) and every block's stamp piles
+       onto the top-left corner. */
+    position: relative;
+  }
+
   .editor-mount :global(.ProseMirror [data-hibiki-block][data-time]::before) {
     content: attr(data-time);
     position: absolute;
