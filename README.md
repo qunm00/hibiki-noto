@@ -1,0 +1,81 @@
+# hibiki-noto
+
+hibiki-noto is a local-first daily note app. It stores one Markdown file per
+day. As you write, it splits the note into blocks and records the start time
+of each block in the left margin.
+
+## What it does
+
+The app keeps one file per day, named `YYYY-MM-DD.md`. A block opens when you
+start typing. When you stop typing for the idle time, your next keystroke
+opens a new block. Each block keeps its start time, and editing an old block
+does not move that time. Deleting text never opens a new block.
+
+The timestamps live inside the file as hidden comments:
+
+    <!-- hibiki: HH:MM -->
+
+The time is 24-hour local time. Other Markdown tools ignore these comments, so
+the file stays plain Markdown.
+
+The app reads and writes only the journal folder you choose. It works offline.
+You sync the folder yourself, for example with Syncthing.
+
+## Requirements
+
+You need Node.js, pnpm, and Rust stable. On macOS you also need the Xcode
+command line tools. On Linux you need the Tauri system packages for your
+distribution.
+
+## Install
+
+Run this command in the repository root:
+
+    pnpm install
+
+## Run in development
+
+Run this command in the repository root:
+
+    pnpm tauri dev
+
+The command starts the Vite dev server and opens the desktop window. On the
+first launch the app asks you to choose a folder for your journal.
+
+## Build
+
+Run this command in the repository root:
+
+    pnpm tauri build
+
+The bundles land in `src-tauri/target/release/bundle/`. On macOS this build is
+not Apple code signed. macOS shows a "cannot verify developer" warning. To open
+the app, Control-click it and choose Open.
+
+## Check the work
+
+Run this command in the repository root:
+
+    bash scripts/verify.sh
+
+The script runs the type check, the lint, the frontend tests, the frontend
+build, rustfmt, clippy, and the Rust tests. It prints `verify: ok` when every
+step passes.
+
+Add `--package` to also run `tauri build`:
+
+    bash scripts/verify.sh --package
+
+## Settings
+
+The Settings pane holds three values. The journal folder is the only place the
+app reads and writes. The debounce is the delay in milliseconds before a save
+after you stop typing. The default is `1000`. The idle time is the delay in
+milliseconds after which the next typing opens a new block. The default is
+`300000`, or five minutes.
+
+## Tech
+
+The app uses Tauri 2 with a Svelte 5 and TypeScript frontend. The editor is
+Tiptap 3. A small Rust backend owns the journal folder and saves each file
+without leaving a half-written file behind.
