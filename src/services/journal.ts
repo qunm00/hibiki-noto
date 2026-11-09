@@ -6,6 +6,7 @@ export type Journal = {
   readDay(date: string): Promise<string>;
   writeDay(date: string, content: string): Promise<void>;
   listDays(): Promise<string[]>;
+  normalizeLayout(): Promise<void>;
 };
 
 export function createJournal(): Journal {
@@ -21,6 +22,9 @@ export function createJournal(): Journal {
     },
     listDays() {
       return invoke<string[]>("journal_list_days");
+    },
+    normalizeLayout() {
+      return invoke<void>("journal_normalize_layout");
     },
   };
 }

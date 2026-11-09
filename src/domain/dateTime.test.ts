@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { formatDateLong, formatDateYmd, formatTimeHm, todayYmd } from "./dateTime";
+import {
+  dayNumber,
+  formatDateLong,
+  formatDateYmd,
+  formatTimeHm,
+  monthNameEn,
+  monthOf,
+  todayYmd,
+  weekdayShort,
+  yearOf,
+} from "./dateTime";
 
 describe("formatTimeHm", () => {
   it("formats 24-hour local time zero-padded", () => {
@@ -40,5 +50,24 @@ describe("formatDateLong", () => {
     } finally {
       process.env.TZ = previous;
     }
+  });
+});
+
+describe("day-part helpers", () => {
+  it("splits a YYYY-MM-DD into year, month, day", () => {
+    expect(yearOf("2026-11-09")).toBe(2026);
+    expect(monthOf("2026-11-09")).toBe(11);
+    expect(dayNumber("2026-11-09")).toBe(9);
+  });
+
+  it("names months in English", () => {
+    expect(monthNameEn(1)).toBe("January");
+    expect(monthNameEn(11)).toBe("November");
+    expect(monthNameEn(12)).toBe("December");
+  });
+
+  it("returns the short weekday in the locale", () => {
+    expect(weekdayShort("2026-11-09", "en-US")).toBe("Mon");
+    expect(weekdayShort("2026-11-08", "en-US")).toBe("Sun");
   });
 });

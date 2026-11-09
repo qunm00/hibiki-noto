@@ -1,4 +1,4 @@
-import { render } from "@testing-library/svelte/svelte5";
+import { render, screen } from "@testing-library/svelte/svelte5";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,6 +10,7 @@ const { loadSettingsMock, saveSettingsMock, journalMock } = vi.hoisted(() => ({
     readDay: vi.fn(),
     writeDay: vi.fn(),
     listDays: vi.fn(),
+    normalizeLayout: vi.fn(),
   },
 }));
 
@@ -44,6 +45,8 @@ describe("App", () => {
     journalMock.readDay.mockReset();
     journalMock.writeDay.mockReset();
     journalMock.listDays.mockReset();
+    journalMock.listDays.mockResolvedValue([]);
+    journalMock.normalizeLayout.mockReset();
   });
 
   it("shows the pick-folder prompt on first launch", async () => {
@@ -70,6 +73,7 @@ describe("App", () => {
 
     const { findByText } = render(App);
     expect(await findByText("Write about your day.")).toBeInTheDocument();
+    expect(journalMock.normalizeLayout).toHaveBeenCalledTimes(1);
   });
 
   it("shows the open day's date in the header", async () => {
@@ -96,10 +100,10 @@ describe("App", () => {
     journalMock.readDay.mockResolvedValue("");
     journalMock.listDays.mockResolvedValue(["2026-11-08"]);
 
-    const { findByRole, getByRole, findByText } = render(App);
+    const { findByRole, getByRole } = render(App);
     await findByRole("heading", { level: 1 });
-    await userEvent.click(getByRole("button", { name: "Open day" }));
-    await userEvent.click(await findByText("2026-11-08"));
+    expect(screen.queryByRole("button", { name: "Open day" })).not.toBeInTheDocument();
+    await userEvent.click(await findByRole("button", { name: "Sun 08" }));
 
     expect(getByRole("heading", { level: 1 })).toHaveTextContent(friendly("2026-11-08"));
   });

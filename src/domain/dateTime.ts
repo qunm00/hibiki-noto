@@ -34,3 +34,44 @@ export function formatDateLong(ymd: string, locale?: string): string {
     year: "numeric",
   }).format(new Date(year, month - 1, day));
 }
+
+/** The year of a `YYYY-MM-DD` day. */
+export function yearOf(ymd: string): number {
+  return Number(ymd.split("-")[0]);
+}
+
+/** The month (1–12) of a `YYYY-MM-DD` day. */
+export function monthOf(ymd: string): number {
+  return Number(ymd.split("-")[1]);
+}
+
+/** The day of the month of a `YYYY-MM-DD` day. */
+export function dayNumber(ymd: string): number {
+  return Number(ymd.split("-")[2]);
+}
+
+/** The English month name for a 1–12 month number. */
+export function monthNameEn(month: number): string {
+  return [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+  ][month - 1];
+}
+
+/** The short weekday (`Sun`–`Sat`) of a `YYYY-MM-DD` day in the given locale. */
+export function weekdayShort(ymd: string, locale?: string): string {
+  const [year, month, day] = ymd.split("-").map(Number);
+  return new Intl.DateTimeFormat(locale, { weekday: "short" }).format(
+    new Date(year, month - 1, day),
+  );
+}

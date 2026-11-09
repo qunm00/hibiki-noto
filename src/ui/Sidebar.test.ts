@@ -1,0 +1,37 @@
+import { fireEvent, render, screen } from "@testing-library/svelte/svelte5";
+import { describe, expect, it, vi } from "vitest";
+import { todayYmd } from "../domain/dateTime";
+import type { Journal } from "../services/journal";
+import Sidebar from "./Sidebar.svelte";
+
+function makeJournal(days: string[]): Journal {
+  return {
+    pickFolder: vi.fn().mockResolvedValue(null),
+    readDay: vi.fn().mockResolvedValue(""),
+    writeDay: vi.fn().mockResolvedValue(undefined),
+    listDays: vi.fn().mockResolvedValue(days),
+    normalizeLayout: vi.fn().mockResolvedValue(undefined),
+  };
+}
+
+describe("Sidebar", () => {
+  it("renders the tree, expands the open day's branch, and opens on click", async () => {
+    const journal = makeJournal(["2026-11-09", "2026-11-08", "2026-10-01", "2025-12-31"]);
+    const onOpen = vi.fn();
+    const { findByRole, getByRole } = render(Sidebar, {
+      props: { journal, openDate: "2026-11-09", onOpen },
+    });
+
+    const today = getByRole("button", { name: "Today" });
+    await fireEvent.click(today);
+    expect(onOpen).toHaveBeenCalledWith(todayYmd());
+
+    const leaf = await findByRole("button", { name: "Mon 09" });
+    expect(leaf).toHaveClass("open");
+
+    expect(screen.queryByRole("button", { name: "Thu 01" })).not.toBeInTheDocument();
+
+    await fireEvent.click(await findByRole("button", { name: "Sun 08" }));
+    expect(onOpen).toHaveBeenCalledWith("2026-11-08");
+  });
+});

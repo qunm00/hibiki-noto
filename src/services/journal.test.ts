@@ -34,6 +34,12 @@ describe("createJournal", () => {
     expect(result).toEqual(["2026-11-09", "2026-11-10"]);
   });
 
+  it("normalizeLayout invokes journal_normalize_layout with no payload", async () => {
+    invokeMock.mockResolvedValue(undefined);
+    await createJournal().normalizeLayout();
+    expect(invokeMock).toHaveBeenCalledWith("journal_normalize_layout");
+  });
+
   it("pickFolder forwards journal_pick_folder and returns null on cancel", async () => {
     invokeMock.mockResolvedValue(null);
     const result = await createJournal().pickFolder();

@@ -11,6 +11,9 @@ src-tauri/gen
 # Superpowers scratch
 .superpowers
 
+# Pi agent scratch
+.pi/state
+
 # Editor and OS
 .DS_Store
 .idea

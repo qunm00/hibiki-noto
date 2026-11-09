@@ -27,6 +27,7 @@ describe("createBlockSession", () => {
       readDay: vi.fn().mockResolvedValue(""),
       writeDay,
       listDays: vi.fn().mockResolvedValue([]),
+      normalizeLayout: vi.fn().mockResolvedValue(undefined),
     };
     const session = createBlockSession({
       editor,
@@ -121,6 +122,7 @@ describe("createBlockSession", () => {
       readDay: vi.fn().mockResolvedValue(""),
       writeDay,
       listDays: vi.fn().mockResolvedValue([]),
+      normalizeLayout: vi.fn().mockResolvedValue(undefined),
     };
     const session = createBlockSession({
       editor,

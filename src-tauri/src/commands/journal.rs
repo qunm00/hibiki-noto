@@ -40,19 +40,48 @@ pub fn is_day_file(name: &str) -> bool {
     name.strip_suffix(".md").map(validate_date).unwrap_or(false)
 }
 
-/// Builds the day file path inside the journal folder.
+/// The month folder name for `month` (1–12), e.g. `11-November`. Any other
+/// month is rejected with `invalid_date`.
+pub fn month_folder_name(month: u8) -> Result<&'static str, CommandError> {
+    match month {
+        1 => Ok("01-January"),
+        2 => Ok("02-February"),
+        3 => Ok("03-March"),
+        4 => Ok("04-April"),
+        5 => Ok("05-May"),
+        6 => Ok("06-June"),
+        7 => Ok("07-July"),
+        8 => Ok("08-August"),
+        9 => Ok("09-September"),
+        10 => Ok("10-October"),
+        11 => Ok("11-November"),
+        12 => Ok("12-December"),
+        _ => Err(CommandError::new(
+            "invalid_date",
+            format!("Month out of range: {month}"),
+        )),
+    }
+}
+
+/// Builds the canonical nested day path: `journal/YYYY/MM-MonthName/YYYY-MM-DD.md`.
 ///
-/// A date that is not `YYYY-MM-DD` is rejected with `invalid_date`. The result
-/// is then checked to stay under `journal_dir` (`path_outside_journal`) as a
-/// second, independent guard.
-pub fn day_path(journal_dir: &Path, date: &str) -> Result<PathBuf, CommandError> {
+/// The date is validated first, so the slices below are safe ASCII. The result
+/// is then checked to stay under `journal_dir` (`path_outside_journal`).
+pub fn canonical_day_path(journal_dir: &Path, date: &str) -> Result<PathBuf, CommandError> {
     if !validate_date(date) {
         return Err(CommandError::new(
             "invalid_date",
             format!("Not a day name: {date}"),
         ));
     }
-    let path = journal_dir.join(format!("{date}.md"));
+    let year = &date[..4];
+    let month: u8 = date[5..7]
+        .parse()
+        .expect("a validated date has two ASCII month digits");
+    let path = journal_dir
+        .join(year)
+        .join(month_folder_name(month)?)
+        .join(format!("{date}.md"));
     if !path.starts_with(journal_dir) {
         return Err(CommandError::new(
             "path_outside_journal",
@@ -60,6 +89,32 @@ pub fn day_path(journal_dir: &Path, date: &str) -> Result<PathBuf, CommandError>
         ));
     }
     Ok(path)
+}
+
+/// Walks the journal tree and returns the path of every regular file whose
+/// name is a day file, recursively. Symlinks are never followed: an entry is
+/// descended only when `file_type().is_dir()`, which is false for a symlink.
+/// A missing root returns an empty vec.
+pub fn walk_day_files(journal_dir: &Path) -> Result<Vec<PathBuf>, CommandError> {
+    let mut found = Vec::new();
+    let mut stack = vec![journal_dir.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error.into()),
+        };
+        for entry in entries {
+            let entry = entry?;
+            let file_type = entry.file_type()?;
+            if file_type.is_dir() {
+                stack.push(entry.path());
+            } else if file_type.is_file() && is_day_file(&entry.file_name().to_string_lossy()) {
+                found.push(entry.path());
+            }
+        }
+    }
+    Ok(found)
 }
 
 /// Writes bytes to `path` atomically: temp file in the same directory, fsync,
@@ -113,39 +168,86 @@ pub fn resolve_journal_dir(settings: &Settings) -> Result<PathBuf, CommandError>
     }
 }
 
-/// Reads a day file. A missing file is an empty document, not an error.
+/// Reads a day file from its canonical nested path. When that file is missing
+/// but a file named exactly `{date}.md` sits elsewhere in the tree, it is moved
+/// to the canonical path first (self-heal), then read. A truly missing file is
+/// an empty document, not an error.
 pub fn read_day(journal_dir: &Path, date: &str) -> Result<String, CommandError> {
-    let path = day_path(journal_dir, date)?;
+    let path = canonical_day_path(journal_dir, date)?;
     match std::fs::read_to_string(&path) {
         Ok(text) => Ok(text),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            let wanted = format!("{date}.md");
+            for candidate in walk_day_files(journal_dir)? {
+                if candidate
+                    .file_name()
+                    .is_some_and(|n| n.to_string_lossy() == wanted)
+                {
+                    if let Some(parent) = path.parent() {
+                        std::fs::create_dir_all(parent)?;
+                    }
+                    std::fs::rename(&candidate, &path)?;
+                    return Ok(std::fs::read_to_string(&path)?);
+                }
+            }
+            Ok(String::new())
+        }
         Err(error) => Err(error.into()),
     }
 }
 
-/// Writes a day file atomically, with the UTF-8 content unchanged.
+/// Writes a day file atomically at its canonical nested path, with the UTF-8
+/// content unchanged.
 pub fn write_day(journal_dir: &Path, date: &str, content: &str) -> Result<(), CommandError> {
-    let path = day_path(journal_dir, date)?;
+    let path = canonical_day_path(journal_dir, date)?;
     write_atomic(&path, content.as_bytes())
 }
 
-/// Lists day names (`YYYY-MM-DD`) that exist in the journal, sorted. Only files
-/// named `YYYY-MM-DD.md` count; conflict copies and other files are ignored.
+/// Lists day names (`YYYY-MM-DD`) that exist in the journal, sorted and
+/// deduplicated. Only files named `YYYY-MM-DD.md` count, wherever they sit in
+/// the tree; conflict copies and other files are ignored. The date always
+/// comes from the file name, never from the folder.
 pub fn list_days(journal_dir: &Path) -> Result<Vec<String>, CommandError> {
-    let mut days = Vec::new();
-    let entries = match std::fs::read_dir(journal_dir) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(days),
-        Err(error) => return Err(error.into()),
-    };
-    for entry in entries {
-        let name = entry?.file_name().to_string_lossy().into_owned();
-        if is_day_file(&name) {
-            days.push(name[..name.len() - 3].to_string());
-        }
-    }
+    let mut days: Vec<String> = walk_day_files(journal_dir)?
+        .into_iter()
+        .filter_map(|path| {
+            path.file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .and_then(|name| name.strip_suffix(".md").map(str::to_string))
+        })
+        .collect();
     days.sort();
+    days.dedup();
     Ok(days)
+}
+
+/// Moves every day file to its canonical nested path, idempotently.
+///
+/// A file whose month is out of range is skipped; a file whose canonical path
+/// already exists is left in place (canonical wins). Nothing is deleted.
+pub fn normalize_layout(journal_dir: &Path) -> Result<(), CommandError> {
+    for entry in walk_day_files(journal_dir)? {
+        let Some(name) = entry.file_name().map(|n| n.to_string_lossy().into_owned()) else {
+            continue;
+        };
+        let Some(date) = name.strip_suffix(".md") else {
+            continue;
+        };
+        let Ok(canonical) = canonical_day_path(journal_dir, date) else {
+            continue; // out-of-range month, leave it where it is
+        };
+        if entry == canonical {
+            continue;
+        }
+        if let Some(parent) = canonical.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        if canonical.exists() {
+            continue; // keep the canonical file, leave the stray
+        }
+        std::fs::rename(&entry, &canonical)?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -171,6 +273,13 @@ pub fn journal_list_days(app: AppHandle) -> Result<Vec<String>, CommandError> {
     let settings = crate::settings::load_settings(&app);
     let journal_dir = resolve_journal_dir(&settings)?;
     list_days(&journal_dir)
+}
+
+#[tauri::command]
+pub fn journal_normalize_layout(app: AppHandle) -> Result<(), CommandError> {
+    let settings = crate::settings::load_settings(&app);
+    let journal_dir = resolve_journal_dir(&settings)?;
+    normalize_layout(&journal_dir)
 }
 
 /// Builds the settings that record a freshly picked journal folder, keeping the
@@ -226,19 +335,42 @@ mod tests {
     }
 
     #[test]
-    fn day_path_rejects_a_non_date_with_invalid_date() {
-        let dir = Path::new("/tmp/journal");
-        let error = day_path(dir, "../2026-11-09").unwrap_err();
-        assert_eq!(error.code, "invalid_date");
+    fn month_folder_name_returns_the_padded_name() {
+        assert_eq!(month_folder_name(1).unwrap(), "01-January");
+        assert_eq!(month_folder_name(11).unwrap(), "11-November");
+        assert_eq!(month_folder_name(12).unwrap(), "12-December");
     }
 
     #[test]
-    fn day_path_joins_a_valid_date() {
+    fn month_folder_name_rejects_out_of_range_months() {
+        for bad in [0u8, 13u8, 99u8] {
+            let error = month_folder_name(bad).unwrap_err();
+            assert_eq!(error.code, "invalid_date");
+        }
+    }
+
+    #[test]
+    fn canonical_day_path_joins_the_nested_path() {
         let dir = Path::new("/tmp/journal");
         assert_eq!(
-            day_path(dir, "2026-11-09").unwrap(),
-            dir.join("2026-11-09.md")
+            canonical_day_path(dir, "2026-11-09").unwrap(),
+            dir.join("2026").join("11-November").join("2026-11-09.md")
         );
+    }
+
+    #[test]
+    fn canonical_day_path_rejects_bad_and_out_of_range_dates() {
+        let dir = Path::new("/tmp/journal");
+        for bad in [
+            "../2026-11-09",
+            "2026/11/09",
+            "2026-11-9",
+            "2026-11-09.md",
+            "2026-13-99",
+        ] {
+            let error = canonical_day_path(dir, bad).unwrap_err();
+            assert_eq!(error.code, "invalid_date", "should reject {bad}");
+        }
     }
 
     #[test]
@@ -251,6 +383,35 @@ mod tests {
         assert!(!is_day_file("2026-11-09.sync-conflict-20261109-1234.md"));
         assert!(!is_day_file("2026-11-09"));
         assert!(!is_day_file("notes.md"));
+    }
+
+    #[test]
+    fn walk_day_files_finds_nested_and_misplaced_days() {
+        let dir = scratch("walk");
+        let canonical = dir.join("2026/11-November/2026-11-09.md");
+        let misplaced = dir.join("2025/12-December/2026-11-09.md");
+        std::fs::create_dir_all(canonical.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(misplaced.parent().unwrap()).unwrap();
+        std::fs::write(&canonical, "").unwrap();
+        std::fs::write(&misplaced, "").unwrap();
+
+        let mut found = walk_day_files(&dir).unwrap();
+        found.sort();
+        assert_eq!(found, vec![misplaced, canonical]);
+    }
+
+    #[test]
+    fn walk_day_files_skips_conflicts_dirs_and_symlinks() {
+        let dir = scratch("walk-skip");
+        std::fs::write(dir.join("2026-11-09.sync-conflict-20261109-1234.md"), "").unwrap();
+        std::fs::write(dir.join("notes.txt"), "").unwrap();
+        std::fs::create_dir_all(dir.join("2026-11-10.md")).unwrap(); // directory, not a file
+        let outside = scratch("walk-outside");
+        std::fs::write(outside.join("2026-11-09.md"), "").unwrap(); // would be found if we followed the link
+        std::os::unix::fs::symlink(&outside, dir.join("link")).unwrap();
+
+        let found = walk_day_files(&dir).unwrap();
+        assert!(found.is_empty(), "unexpected entries: {found:?}");
     }
 
     fn scratch(tag: &str) -> std::path::PathBuf {

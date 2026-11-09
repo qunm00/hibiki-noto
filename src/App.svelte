@@ -4,20 +4,20 @@
   import EditorHost from "./editor/EditorHost.svelte";
   import { createJournal } from "./services/journal";
   import { type AppSettings, loadSettings, saveSettings } from "./services/settings";
-  import DayPicker from "./ui/DayPicker.svelte";
   import SettingsPane from "./ui/SettingsPane.svelte";
+  import Sidebar from "./ui/Sidebar.svelte";
 
   const journal = createJournal();
   let settings = $state<AppSettings | null>(null);
   let content = $state("");
   let date = $state(todayYmd());
   let showSettings = $state(false);
-  let showDays = $state(false);
 
   onMount(async () => {
     const loaded = await loadSettings();
     settings = loaded;
     if (loaded.journalDir !== null) {
+      await journal.normalizeLayout();
       content = await journal.readDay(date);
     }
   });
@@ -28,6 +28,7 @@
       const next: AppSettings = { ...settings, journalDir: dir };
       await saveSettings(next);
       settings = next;
+      await journal.normalizeLayout();
       content = await journal.readDay(date);
     }
   }
@@ -36,7 +37,6 @@
     const nextContent = await journal.readDay(next);
     date = next;
     content = nextContent;
-    showDays = false;
   }
 </script>
 
@@ -49,40 +49,60 @@
       <button type="button" onclick={chooseFolder}>Choose folder</button>
     </section>
   {:else}
-    <header>
-      <h1>{formatDateLong(date)}</h1>
-      <div class="toolbar">
-        <button type="button" onclick={() => (showDays = !showDays)}>Open day</button>
-        <button type="button" onclick={() => (showSettings = !showSettings)}>
-          Settings
-        </button>
+    <div class="layout">
+      <aside class="sidebar">
+        <Sidebar {journal} openDate={date} onOpen={openDay} />
+      </aside>
+
+      <div class="editor">
+        <header>
+          <h1>{formatDateLong(date)}</h1>
+          <div class="toolbar">
+            <button type="button" onclick={() => (showSettings = !showSettings)}>
+              Settings
+            </button>
+          </div>
+        </header>
+
+        {#if showSettings}
+          <SettingsPane {settings} onChangeFolder={chooseFolder} />
+        {/if}
+
+        <EditorHost
+          {content}
+          {journal}
+          {date}
+          debounceMs={settings.debounceMs}
+          idleMs={settings.idleMs}
+        />
       </div>
-    </header>
-
-    {#if showSettings}
-      <SettingsPane {settings} onChangeFolder={chooseFolder} />
-    {/if}
-
-    {#if showDays}
-      <DayPicker {journal} onOpen={openDay} />
-    {/if}
-
-    <EditorHost
-      {content}
-      {journal}
-      {date}
-      debounceMs={settings.debounceMs}
-      idleMs={settings.idleMs}
-    />
+    </div>
   {/if}
 </main>
 
 <style>
   main {
-    max-width: 48rem;
-    margin: 0 auto;
-    padding: 2rem 1rem;
+    height: 100vh;
     font-family: system-ui, sans-serif;
+  }
+
+  .layout {
+    display: flex;
+    height: 100%;
+  }
+
+  .sidebar {
+    width: 16rem;
+    flex-shrink: 0;
+    border-right: 1px solid #ddd;
+    padding: 1rem;
+    overflow-y: auto;
+  }
+
+  .editor {
+    flex: 1;
+    padding: 2rem 1rem;
+    overflow-y: auto;
   }
 
   header {
