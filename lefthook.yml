@@ -1,0 +1,47 @@
+# Git hooks are installed with the globally installed lefthook CLI:
+#
+#   lefthook install
+#
+# The config lives at the git root. Each job sets `root` to the directory that
+# owns its toolchain, so `{staged_files}` is filtered and passed relative to
+# that directory.
+min_version: "2.0.0"
+
+pre-commit:
+  parallel: true
+  skip:
+    - merge
+    - rebase
+  jobs:
+    # TypeScript, Svelte, HTML, CSS, and JSON: format, lint, and organize imports.
+    - name: biome
+      root: "."
+      glob: "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,json,jsonc,svelte,html,css}"
+      run: pnpm exec biome check --write --no-errors-on-unmatched {staged_files}
+      stage_fixed: true
+
+    # Rust: format only. Linting runs on push because clippy is slower.
+    - name: rustfmt
+      root: "src-tauri/"
+      glob: "*.rs"
+      run: PATH="$HOME/.cargo/bin:$PATH" cargo fmt --manifest-path Cargo.toml --all
+      stage_fixed: true
+
+pre-push:
+  parallel: true
+  jobs:
+    - name: svelte-check
+      root: "."
+      run: pnpm run check
+
+    - name: vitest
+      root: "."
+      run: pnpm test
+
+    - name: clippy
+      root: "src-tauri/"
+      run: PATH="$HOME/.cargo/bin:$PATH" cargo clippy --all-targets -- -D warnings
+
+    - name: cargo-test
+      root: "src-tauri/"
+      run: PATH="$HOME/.cargo/bin:$PATH" cargo test --all-targets

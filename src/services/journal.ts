@@ -1,0 +1,26 @@
+import { invoke } from "@tauri-apps/api/core";
+
+/** The journal operations the frontend needs, all behind Tauri commands. */
+export type Journal = {
+  pickFolder(): Promise<string | null>;
+  readDay(date: string): Promise<string>;
+  writeDay(date: string, content: string): Promise<void>;
+  listDays(): Promise<string[]>;
+};
+
+export function createJournal(): Journal {
+  return {
+    pickFolder() {
+      return invoke<string | null>("journal_pick_folder");
+    },
+    readDay(date) {
+      return invoke<string>("journal_read_day", { date });
+    },
+    writeDay(date, content) {
+      return invoke<void>("journal_write_day", { date, content });
+    },
+    listDays() {
+      return invoke<string[]>("journal_list_days");
+    },
+  };
+}

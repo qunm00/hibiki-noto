@@ -1,0 +1,17 @@
+# Node
+node_modules
+dist
+dist-ssr
+*.local
+
+# Rust
+src-tauri/target
+src-tauri/gen
+
+# Superpowers scratch
+.superpowers
+
+# Editor and OS
+.DS_Store
+.idea
+.vscode
