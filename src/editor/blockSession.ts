@@ -22,10 +22,15 @@ export function createBlockSession(args: {
   debounceMs: number;
   idleMs: number;
   now?: () => number;
-}): { dispose(): void; getMarkdown(): string } {
+}): {
+  dispose(): void;
+  setTimings(next: { debounceMs: number; idleMs: number }): void;
+  getMarkdown(): string;
+} {
   const { editor, journal, date, debounceMs, idleMs } = args;
   const now = args.now ?? Date.now;
 
+  let currentIdleMs = idleMs;
   let lastActivityAt: number | null = null;
   let applying = false;
 
@@ -127,7 +132,7 @@ export function createBlockSession(args: {
       const info = insertionInfo(transaction);
       if (
         info !== null &&
-        shouldOpenBlock({ lastActivityAt, now: current, kind, idleMs })
+        shouldOpenBlock({ lastActivityAt, now: current, kind, idleMs: currentIdleMs })
       ) {
         applying = true;
         try {
@@ -150,6 +155,11 @@ export function createBlockSession(args: {
       editor.off("update", onUpdate);
       idleTimer.dispose();
       debounceTimer.dispose();
+    },
+    setTimings(next) {
+      currentIdleMs = next.idleMs;
+      debounceTimer.setMs(next.debounceMs);
+      idleTimer.setMs(next.idleMs);
     },
     getMarkdown() {
       return editor.getMarkdown();

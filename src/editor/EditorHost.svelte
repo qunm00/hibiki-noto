@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import type { Journal } from "../services/journal";
   import { createBlockSession } from "./blockSession";
   import { createEditor } from "./editor";
@@ -19,6 +20,7 @@
 
   let editorEl: HTMLElement | undefined;
   let isEmpty = $state(true);
+  let session: ReturnType<typeof createBlockSession> | null = null;
 
   $effect(() => {
     const element = editorEl;
@@ -27,7 +29,19 @@
     }
 
     const editor = createEditor({ element, content });
-    const session = createBlockSession({ editor, journal, date, debounceMs, idleMs });
+    // Read the timings without making them a dependency of this effect. A new
+    // timing must not tear down the editor, because the day's text lives in
+    // the editor and the pending save lives in the session. The effect below
+    // pushes new timings into the live session instead.
+    const timings = untrack(() => ({ debounceMs, idleMs }));
+    const activeSession = createBlockSession({
+      editor,
+      journal,
+      date,
+      ...timings,
+    });
+    session = activeSession;
+
     const update = () => {
       isEmpty = editor.isEmpty;
     };
@@ -35,9 +49,16 @@
     update();
 
     return () => {
-      session.dispose();
+      activeSession.dispose();
+      session = null;
       editor.destroy();
     };
+  });
+
+  // Attach the timings to the session that this component already built. On
+  // mount the construction effect above runs first, so the session exists.
+  $effect(() => {
+    session?.setTimings({ debounceMs, idleMs });
   });
 </script>
 

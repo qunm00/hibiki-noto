@@ -1,20 +1,25 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { formatDateLong, todayYmd } from "./domain/dateTime";
+  import { normalizeSettings } from "./domain/settingsValues";
   import EditorHost from "./editor/EditorHost.svelte";
   import { createJournal } from "./services/journal";
   import { type AppSettings, loadSettings, saveSettings } from "./services/settings";
-  import SettingsPane from "./ui/SettingsPane.svelte";
+  import SettingsDialog from "./ui/SettingsDialog.svelte";
   import Sidebar from "./ui/Sidebar.svelte";
 
   const journal = createJournal();
   let settings = $state<AppSettings | null>(null);
   let content = $state("");
   let date = $state(todayYmd());
-  let showSettings = $state(false);
+  let settingsOpen = $state(false);
+  let recenterKey = $state(0);
 
   onMount(async () => {
-    const loaded = await loadSettings();
+    // The settings file can hold values the current UI cannot produce, such as
+    // a zero timer written by the old pane. Normalize on load so the block
+    // timers never see them, and write the corrected values on the next save.
+    const loaded = normalizeSettings(await loadSettings());
     settings = loaded;
     if (loaded.journalDir !== null) {
       await journal.normalizeLayout();
@@ -38,6 +43,21 @@
     date = next;
     content = nextContent;
   }
+
+  /** Opens the settings, or brings an open dialog back to the center. */
+  function openSettings(): void {
+    recenterKey += 1;
+    settingsOpen = true;
+  }
+
+  /**
+   * Saves the settings and updates the copy the editor reads, so a new timing
+   * applies to the next keystroke instead of the next launch.
+   */
+  async function applySettings(next: AppSettings): Promise<void> {
+    await saveSettings(next);
+    settings = next;
+  }
 </script>
 
 <main>
@@ -51,21 +71,27 @@
   {:else}
     <div class="layout">
       <aside class="sidebar">
-        <Sidebar {journal} openDate={date} onOpen={openDay} />
+        <Sidebar
+          {journal}
+          openDate={date}
+          onOpen={openDay}
+          onOpenSettings={openSettings}
+        />
       </aside>
 
       <div class="editor">
         <header>
           <h1>{formatDateLong(date)}</h1>
-          <div class="toolbar">
-            <button type="button" onclick={() => (showSettings = !showSettings)}>
-              Settings
-            </button>
-          </div>
         </header>
 
-        {#if showSettings}
-          <SettingsPane {settings} onChangeFolder={chooseFolder} />
+        {#if settingsOpen}
+          <SettingsDialog
+            {settings}
+            {recenterKey}
+            onSave={applySettings}
+            onChangeFolder={chooseFolder}
+            onClose={() => (settingsOpen = false)}
+          />
         {/if}
 
         <EditorHost
@@ -96,7 +122,7 @@
     flex-shrink: 0;
     border-right: 1px solid #ddd;
     padding: 1rem;
-    overflow-y: auto;
+    overflow: hidden;
   }
 
   .editor {
@@ -110,11 +136,6 @@
     justify-content: space-between;
     align-items: center;
     margin-bottom: 1rem;
-  }
-
-  .toolbar {
-    display: flex;
-    gap: 0.5rem;
   }
 
   .first-launch {

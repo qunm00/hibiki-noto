@@ -168,4 +168,39 @@ describe("createBlockSession", () => {
     const markers = session.getMarkdown().match(/<!-- hibiki:/g) ?? [];
     expect(markers.length).toBe(1);
   });
+
+  it("applies a new idle time to the next insertion", () => {
+    vi.setSystemTime(new Date(2026, 10, 9, 9, 14, 0));
+    const { editor, session } = setup({ debounceMs: 1000, idleMs: 1000 });
+
+    editor.chain().focus().insertContent("x").run();
+    vi.advanceTimersByTime(500);
+    session.setTimings({ debounceMs: 1000, idleMs: 100 });
+    editor.chain().focus().insertContent("y").run();
+
+    const blocks = editor.getJSON().content ?? [];
+    expect(blocks.length).toBe(2);
+  });
+
+  it("applies a new debounce to the next save", () => {
+    const { editor, writeDay, session } = setup({ debounceMs: 1000, idleMs: 5000 });
+
+    editor.chain().focus().insertContent("a").run();
+    session.setTimings({ debounceMs: 300, idleMs: 5000 });
+    editor.chain().focus().insertContent("b").run();
+
+    vi.advanceTimersByTime(300);
+    expect(writeDay).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a pending save when the timings change", () => {
+    const { editor, writeDay, session } = setup({ debounceMs: 1000, idleMs: 5000 });
+
+    editor.chain().focus().insertContent("a").run();
+    vi.advanceTimersByTime(500);
+    session.setTimings({ debounceMs: 5000, idleMs: 2000 });
+
+    vi.advanceTimersByTime(500);
+    expect(writeDay).toHaveBeenCalledTimes(1);
+  });
 });

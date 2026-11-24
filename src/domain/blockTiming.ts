@@ -32,8 +32,10 @@ export function createDebounceTimer(args: {
   schedule(): void;
   cancel(): void;
   flush(): void;
+  setMs(ms: number): void;
   dispose(): void;
 } {
+  let ms = args.ms;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let disposed = false;
 
@@ -52,7 +54,7 @@ export function createDebounceTimer(args: {
     timer = setTimeout(() => {
       timer = null;
       args.onFlush();
-    }, args.ms);
+    }, ms);
   }
 
   function flush(): void {
@@ -68,7 +70,12 @@ export function createDebounceTimer(args: {
     cancel();
   }
 
-  return { schedule, cancel, flush, dispose };
+  // A pending timer keeps its delay; the next schedule uses the new value.
+  function setMs(next: number): void {
+    ms = next;
+  }
+
+  return { schedule, cancel, flush, setMs, dispose };
 }
 
 /**
@@ -81,8 +88,10 @@ export function createIdleTimer(args: {
   now?: () => number;
 }): {
   poke(): void;
+  setMs(ms: number): void;
   dispose(): void;
 } {
+  let ms = args.ms;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let disposed = false;
 
@@ -96,11 +105,16 @@ export function createIdleTimer(args: {
     timer = setTimeout(() => {
       timer = null;
       args.onIdle();
-    }, args.ms);
+    }, ms);
   }
 
   function poke(): void {
     schedule();
+  }
+
+  // A pending timer keeps its delay; the next poke uses the new value.
+  function setMs(next: number): void {
+    ms = next;
   }
 
   function dispose(): void {
@@ -113,5 +127,5 @@ export function createIdleTimer(args: {
 
   schedule();
 
-  return { poke, dispose };
+  return { poke, setMs, dispose };
 }

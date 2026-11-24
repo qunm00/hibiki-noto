@@ -15,11 +15,29 @@ function makeJournal(days: string[]): Journal {
 }
 
 describe("Sidebar", () => {
+  it("opens settings from the footer button", async () => {
+    const journal = makeJournal([]);
+    const onOpenSettings = vi.fn();
+    const { findByRole } = render(Sidebar, {
+      props: {
+        journal,
+        openDate: "2026-11-09",
+        onOpen: vi.fn(),
+        onOpenSettings,
+      },
+    });
+
+    const gear = await findByRole("button", { name: "Settings" });
+    await fireEvent.click(gear);
+
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+  });
+
   it("renders the tree, expands the open day's branch, and opens on click", async () => {
     const journal = makeJournal(["2026-11-09", "2026-11-08", "2026-10-01", "2025-12-31"]);
     const onOpen = vi.fn();
     const { findByRole, getByRole } = render(Sidebar, {
-      props: { journal, openDate: "2026-11-09", onOpen },
+      props: { journal, openDate: "2026-11-09", onOpen, onOpenSettings: vi.fn() },
     });
 
     const today = getByRole("button", { name: "Today" });
