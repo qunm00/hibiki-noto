@@ -19,7 +19,6 @@
   } = $props();
 
   let editorEl: HTMLElement | undefined;
-  let isEmpty = $state(true);
   let session: ReturnType<typeof createBlockSession> | null = null;
 
   $effect(() => {
@@ -42,12 +41,6 @@
     });
     session = activeSession;
 
-    const update = () => {
-      isEmpty = editor.isEmpty;
-    };
-    editor.on("update", update);
-    update();
-
     return () => {
       activeSession.dispose();
       session = null;
@@ -64,9 +57,6 @@
 
 <div class="editor-host">
   <div class="editor-mount" bind:this={editorEl}></div>
-  {#if isEmpty}
-    <p class="empty-state">Write about your day.</p>
-  {/if}
 </div>
 
 <style>
@@ -100,8 +90,15 @@
     white-space: nowrap;
   }
 
-  .empty-state {
+  /* The Placeholder extension stamps `data-placeholder` on the empty
+     textblock, plus `is-editor-empty` while the whole day is blank. Its docs
+     recipe: float with zero height, so the text stays on the caret's line
+     instead of pushing that line down. */
+  .editor-mount :global(.ProseMirror p.is-editor-empty:first-child::before) {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
     color: #94a3b8;
-    margin: 0;
+    pointer-events: none;
   }
 </style>

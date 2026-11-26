@@ -54,17 +54,21 @@ describe("EditorHost", () => {
     }
   });
 
-  it("shows the empty-state placeholder for a blank day", () => {
-    const { getByText } = render(EditorHost, {
-      props: {
-        content: "",
-        journal: makeJournal(),
-        date: "2026-11-09",
-        debounceMs: 1000,
-        idleMs: 1000,
-      },
-    });
+  // The placeholder is a ProseMirror node decoration, so it lives on the empty
+  // textblock itself and flows where the caret sits. As a plain sibling of
+  // `.editor-mount` it was pushed below the whole 60vh writing area instead.
+  it("marks the empty first paragraph as the placeholder target", () => {
+    const { container } = renderDay("");
 
-    expect(getByText("Write about your day.")).toBeInTheDocument();
+    const placeholder = container.querySelector(".ProseMirror p[data-placeholder]");
+    expect(placeholder?.getAttribute("data-placeholder")).toBe("Write about your day.");
+    expect(placeholder?.classList.contains("is-empty")).toBe(true);
+    expect(placeholder?.textContent).toBe("");
+  });
+
+  it("leaves the day's own paragraphs unmarked once they have text", () => {
+    const { container } = renderDay("Today I wrote a note.");
+
+    expect(container.querySelector("[data-placeholder]")).toBeNull();
   });
 });

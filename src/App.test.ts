@@ -92,8 +92,14 @@ describe("App", () => {
     saveSettingsMock.mockResolvedValue(undefined);
     journalMock.readDay.mockResolvedValue("");
 
-    const { findByText } = render(App);
-    expect(await findByText("Write about your day.")).toBeInTheDocument();
+    const { container } = render(App);
+    await waitFor(() => {
+      expect(
+        container.querySelector(
+          '.ProseMirror p[data-placeholder="Write about your day."]',
+        ),
+      ).toBeInTheDocument();
+    });
     expect(journalMock.normalizeLayout).toHaveBeenCalledTimes(1);
   });
 
