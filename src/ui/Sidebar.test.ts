@@ -52,4 +52,26 @@ describe("Sidebar", () => {
     await fireEvent.click(await findByRole("button", { name: "Sun 08" }));
     expect(onOpen).toHaveBeenCalledWith("2026-11-08");
   });
+
+  it("renders every node as a sibling row in one list", async () => {
+    const journal = makeJournal(["2026-11-09", "2026-11-08", "2025-12-31"]);
+    const { findByRole, getByRole } = render(Sidebar, {
+      props: {
+        journal,
+        openDate: "2026-11-09",
+        onOpen: vi.fn(),
+        onOpenSettings: vi.fn(),
+      },
+    });
+
+    const year = await findByRole("button", { name: "2026" });
+    const month = await findByRole("button", { name: "November" });
+    const day = await findByRole("button", { name: "Mon 09" });
+
+    expect(day.parentElement).toBe(year.parentElement);
+    expect(month.parentElement).toBe(year.parentElement);
+    expect(day).toHaveClass("row");
+    expect(day).toHaveClass("open");
+    expect(getByRole("button", { name: "Today" })).toBeInTheDocument();
+  });
 });

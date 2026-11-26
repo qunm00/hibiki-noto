@@ -1,6 +1,6 @@
 <script lang="ts">
   import { todayYmd } from "../domain/dateTime";
-  import { groupNotes, type NoteYear } from "../domain/noteTree";
+  import { groupNotes, type NoteYear, sidebarRows } from "../domain/noteTree";
   import type { Journal } from "../services/journal";
 
   let {
@@ -17,10 +17,9 @@
 
   let tree = $state<NoteYear[]>([]);
   let expanded = $state<Set<string>>(new Set());
-
-  function monthKey(year: number, month: number): string {
-    return `${year}-${String(month).padStart(2, "0")}`;
-  }
+  // One line per visible node, in display order. Flattening here is what keeps
+  // the rows apart: nesting them let the day buttons run along one line.
+  let rows = $derived(sidebarRows(tree, expanded));
 
   $effect(() => {
     let cancelled = false;
@@ -50,46 +49,44 @@
 
 <div class="sidebar">
   <div class="tree">
-    <button type="button" class="today" onclick={() => onOpen(todayYmd())}>Today</button>
+    <button type="button" class="row today" onclick={() => onOpen(todayYmd())}>
+      Today
+    </button>
 
-    {#each tree as year (year.year)}
-      <div class="year">
+    {#each rows as row (row.key)}
+      {#if row.kind === "day"}
         <button
           type="button"
-          class="disclosure"
-          aria-expanded={expanded.has(String(year.year))}
-          onclick={() => toggle(String(year.year))}
+          class="row day"
+          class:open={row.ymd === openDate}
+          style:padding-left={`${0.5 + row.depth * 0.75}rem`}
+          onclick={() => onOpen(row.ymd)}
         >
-          {year.year}
+          <span class="bullet" aria-hidden="true"></span>
+          {row.label}
         </button>
-
-        {#if expanded.has(String(year.year))}
-          {#each year.months as month (month.month)}
-            <div class="month">
-              <button
-                type="button"
-                class="disclosure"
-                aria-expanded={expanded.has(monthKey(year.year, month.month))}
-                onclick={() => toggle(monthKey(year.year, month.month))}
-              >
-                {month.name}
-              </button>
-
-              {#if expanded.has(monthKey(year.year, month.month))}
-                {#each month.days as day (day.ymd)}
-                  <button
-                    type="button"
-                    class:open={day.ymd === openDate}
-                    onclick={() => onOpen(day.ymd)}
-                  >
-                    {day.weekday} {String(day.day).padStart(2, "0")}
-                  </button>
-                {/each}
-              {/if}
-            </div>
-          {/each}
-        {/if}
-      </div>
+      {:else}
+        <button
+          type="button"
+          class="row group"
+          aria-expanded={expanded.has(row.key)}
+          style:padding-left={`${0.5 + row.depth * 0.75}rem`}
+          onclick={() => toggle(row.key)}
+        >
+          <svg
+            class="chevron"
+            class:closed={!expanded.has(row.key)}
+            viewBox="0 0 16 16"
+            width="12"
+            height="12"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" />
+          </svg>
+          {row.label}
+        </button>
+      {/if}
     {/each}
   </div>
 
@@ -134,7 +131,7 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: 0.125rem;
     overflow-y: auto;
   }
 
@@ -176,15 +173,30 @@
     background: #dbeafe;
   }
 
-  .disclosure {
+  /* Every row is its own full-width line, so no row can sit beside another. */
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    width: 100%;
+  }
+
+  .group {
     font-weight: 600;
   }
 
-  .month {
-    margin-left: 1rem;
+  .chevron {
+    flex-shrink: 0;
+    transform: rotate(90deg);
+    transition: transform 100ms;
   }
 
-  .month button:not(.disclosure) {
-    margin-left: 1rem;
+  .chevron.closed {
+    transform: rotate(0deg);
+  }
+
+  .day .bullet {
+    width: 12px;
+    flex-shrink: 0;
   }
 </style>
