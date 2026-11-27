@@ -1,2 +1,6 @@
+supportedArchitectures:
+  - darwin-arm64
+  - linux-arm64
+
 allowBuilds:
   esbuild: true

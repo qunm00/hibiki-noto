@@ -32,6 +32,9 @@ You need Node.js, pnpm, and Rust stable. On macOS you also need the Xcode
 command line tools. On Linux you need the Tauri system packages for your
 distribution.
 
+When one folder serves both a Mac and a Linux sandbox, read `SETUP.md` first.
+It keeps each side from breaking the other's install.
+
 ## Install
 
 Run this command in the repository root:
