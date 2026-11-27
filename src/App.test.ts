@@ -271,4 +271,32 @@ describe("App", () => {
       });
     });
   });
+
+  it("shows no words for an empty day", async () => {
+    withFolder();
+
+    const { findByText } = render(App);
+    expect(await findByText("0 words")).toBeInTheDocument();
+  });
+
+  it("shows the open day's word count", async () => {
+    withFolder();
+    journalMock.readDay.mockResolvedValue(
+      "<!-- hibiki: 09:00 -->\nFirst block here\n\n<!-- hibiki: 10:30 -->\nSecond one, ok?",
+    );
+
+    const { findByText } = render(App);
+    expect(await findByText("6 words")).toBeInTheDocument();
+  });
+
+  // The editor column scrolls. A bar inside it would scroll away with the
+  // text, so the bar has to be a sibling of the layout.
+  it("keeps the bar out of the editor's scroll box", async () => {
+    withFolder();
+
+    const { findByText } = render(App);
+    await findByText("0 words");
+
+    expect(document.querySelector(".status-bar")?.closest(".editor")).toBeNull();
+  });
 });

@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { formatDateLong, todayYmd } from "./domain/dateTime";
   import { normalizeSettings } from "./domain/settingsValues";
+  import { formatWordCount } from "./domain/wordCount";
   import EditorHost from "./editor/EditorHost.svelte";
   import { createJournal } from "./services/journal";
   import { type AppSettings, loadSettings, saveSettings } from "./services/settings";
@@ -14,6 +15,7 @@
   let date = $state(todayYmd());
   let settingsOpen = $state(false);
   let recenterKey = $state(0);
+  let wordCount = $state(0);
 
   onMount(async () => {
     // The settings file can hold values the current UI cannot produce, such as
@@ -58,6 +60,11 @@
     await saveSettings(next);
     settings = next;
   }
+
+  /** Records the count the editor reports, so the bar can render it. */
+  function handleWordCount(count: number): void {
+    wordCount = count;
+  }
 </script>
 
 <main>
@@ -100,9 +107,14 @@
           {date}
           debounceMs={settings.debounceMs}
           idleMs={settings.idleMs}
+          onWordCount={handleWordCount}
         />
       </div>
     </div>
+
+    <footer class="status-bar">
+      <span>{formatWordCount(wordCount)}</span>
+    </footer>
   {/if}
 </main>
 
@@ -110,11 +122,14 @@
   main {
     height: 100vh;
     font-family: system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
   }
 
   .layout {
     display: flex;
-    height: 100%;
+    flex: 1;
+    min-height: 0;
   }
 
   .sidebar {
@@ -143,5 +158,16 @@
     flex-direction: column;
     gap: 1rem;
     align-items: flex-start;
+  }
+
+  .status-bar {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    padding: 0.25rem 1rem;
+    border-top: 1px solid #ddd;
+    color: #475569;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
   }
 </style>

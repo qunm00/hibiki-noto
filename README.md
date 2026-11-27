@@ -19,6 +19,10 @@ The timestamps live inside the file as hidden comments:
 The time is 24-hour local time. Other Markdown tools ignore these comments, so
 the file stays plain Markdown.
 
+The bar along the bottom of the window shows the word count for the open day,
+on the right. The count follows the text as you write, and it never counts the
+timestamp markers.
+
 The app reads and writes only the journal folder you choose. It works offline.
 You sync the folder yourself, for example with Syncthing.
 
