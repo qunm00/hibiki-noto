@@ -8,11 +8,13 @@
     openDate,
     onOpen,
     onOpenSettings,
+    onChangeFolder,
   }: {
     journal: Journal;
     openDate: string;
     onOpen: (date: string) => void;
     onOpenSettings: () => void;
+    onChangeFolder: () => void;
   } = $props();
 
   let tree = $state<NoteYear[]>([]);
@@ -93,6 +95,32 @@
   <div class="footer">
     <button
       type="button"
+      class="folder"
+      aria-label="Change folder"
+      title="Change folder"
+      onclick={onChangeFolder}
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path
+          d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+        />
+      </svg>
+    </button>
+
+    <button
+      type="button"
       class="gear"
       aria-label="Settings"
       title="Settings"
@@ -137,11 +165,14 @@
 
   .footer {
     flex-shrink: 0;
+    display: flex;
+    gap: 0.25rem;
     margin-top: auto;
     padding-top: 0.5rem;
     border-top: 1px solid #eee;
   }
 
+  .folder,
   .gear {
     display: inline-flex;
     align-items: center;
@@ -152,6 +183,7 @@
     color: #555;
   }
 
+  .folder:hover,
   .gear:hover {
     background: #f0f0f0;
   }

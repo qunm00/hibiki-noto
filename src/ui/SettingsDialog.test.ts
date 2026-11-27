@@ -12,19 +12,17 @@ const settings: AppSettings = {
 
 function renderDialog(overrides: Record<string, unknown> = {}) {
   const onSave = vi.fn().mockResolvedValue(undefined);
-  const onChangeFolder = vi.fn();
   const onClose = vi.fn();
   const result = render(SettingsDialog, {
     props: {
       settings,
       recenterKey: 0,
       onSave,
-      onChangeFolder,
       onClose,
       ...overrides,
     },
   });
-  return { ...result, onSave, onChangeFolder, onClose };
+  return { ...result, onSave, onClose };
 }
 
 /** Dispatches the pointer event the component listens for. jsdom has no PointerEvent class. */
@@ -114,10 +112,12 @@ describe("SettingsDialog", () => {
     });
   });
 
-  it("offers a change-folder action", async () => {
-    const { getByRole, onChangeFolder } = renderDialog();
-    await fireEvent.click(getByRole("button", { name: "Change folder" }));
-    expect(onChangeFolder).toHaveBeenCalledTimes(1);
+  // The folder moves to the sidebar footer, so the dialog shows the path only.
+  it("shows the path without a folder button", () => {
+    const { getByText, queryByRole } = renderDialog();
+
+    expect(getByText("/tmp/j")).toHaveAttribute("title", "/tmp/j");
+    expect(queryByRole("button", { name: "Change folder" })).not.toBeInTheDocument();
   });
 
   it("closes from the close button", async () => {

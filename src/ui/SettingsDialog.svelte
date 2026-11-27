@@ -19,13 +19,11 @@
     settings,
     recenterKey,
     onSave,
-    onChangeFolder,
     onClose,
   }: {
     settings: AppSettings;
     recenterKey: number;
     onSave: (next: AppSettings) => void | Promise<void>;
-    onChangeFolder: () => void;
     onClose: () => void;
   } = $props();
 
@@ -142,7 +140,6 @@
   <div class="field">
     <span class="label">Journal folder</span>
     <p class="path" title={folder}>{folder}</p>
-    <button type="button" onclick={onChangeFolder}>Change folder</button>
   </div>
 
   <div class="field">

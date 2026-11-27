@@ -325,4 +325,124 @@ describe("App", () => {
     expect(getComputedStyle(document.body).margin).toBe("0px");
     expect(getComputedStyle(document.body).overflow).toBe("hidden");
   });
+
+  it("opens the newest note of a picked folder", async () => {
+    withFolder();
+    journalMock.pickFolder.mockResolvedValue("/tmp/new");
+    journalMock.listDays.mockResolvedValue(["2026-09-01", "2026-11-10"]);
+
+    const { findByRole, getByRole } = render(App);
+    await findByRole("heading", { level: 1 });
+    await userEvent.click(getByRole("button", { name: "Change folder" }));
+
+    expect(await findByRole("heading", { level: 1 })).toHaveTextContent(
+      friendly("2026-11-10"),
+    );
+    expect(journalMock.readDay).toHaveBeenCalledWith("2026-11-10");
+  });
+
+  it("opens today when the picked folder has no note", async () => {
+    withFolder();
+    journalMock.pickFolder.mockResolvedValue("/tmp/new");
+
+    const { findByRole, getByRole } = render(App);
+    await findByRole("heading", { level: 1 });
+    await userEvent.click(getByRole("button", { name: "Change folder" }));
+
+    await waitFor(() => {
+      expect(journalMock.readDay).toHaveBeenLastCalledWith(todayYmd());
+    });
+    expect(getByRole("heading", { level: 1 })).toHaveTextContent(friendly(todayYmd()));
+  });
+
+  it("opens the newest note on the first launch", async () => {
+    loadSettingsMock.mockResolvedValue({
+      journalDir: null,
+      debounceMs: 1000,
+      idleMs: 300_000,
+    });
+    saveSettingsMock.mockResolvedValue(undefined);
+    journalMock.pickFolder.mockResolvedValue("/tmp/new");
+    journalMock.listDays.mockResolvedValue(["2026-09-01", "2026-11-10"]);
+
+    const { findByRole } = render(App);
+    await userEvent.click(await findByRole("button", { name: "Choose folder" }));
+
+    expect(await findByRole("heading", { level: 1 })).toHaveTextContent(
+      friendly("2026-11-10"),
+    );
+  });
+
+  // The second pick must replace the first folder's tree, not sit beside it.
+  it("replaces the tree on a second pick", async () => {
+    withFolder();
+    let days: string[] = ["2026-09-01", "2026-11-10"];
+    journalMock.listDays.mockImplementation(async () => days);
+    journalMock.pickFolder.mockResolvedValue("/tmp/new");
+
+    const { findByRole, getByRole, queryByRole } = render(App);
+    await userEvent.click(await findByRole("button", { name: "Change folder" }));
+    expect(await findByRole("button", { name: "Tue 10" })).toHaveClass("open");
+
+    days = ["2025-01-02"];
+    await userEvent.click(getByRole("button", { name: "Change folder" }));
+
+    expect(await findByRole("button", { name: "Thu 02" })).toHaveClass("open");
+    expect(queryByRole("button", { name: "Tue 10" })).not.toBeInTheDocument();
+    expect(getByRole("heading", { level: 1 })).toHaveTextContent(friendly("2025-01-02"));
+  });
+
+  it("opens a future note instead of clamping to today", async () => {
+    withFolder();
+    journalMock.pickFolder.mockResolvedValue("/tmp/new");
+    journalMock.listDays.mockResolvedValue([todayYmd(), "2099-12-25"]);
+
+    const { findByRole, getByRole } = render(App);
+    await userEvent.click(await findByRole("button", { name: "Change folder" }));
+
+    await waitFor(() => {
+      expect(journalMock.readDay).toHaveBeenLastCalledWith("2099-12-25");
+    });
+    expect(getByRole("heading", { level: 1 })).toHaveTextContent(friendly("2099-12-25"));
+  });
+
+  it("shows the new folder's tree after a pick", async () => {
+    withFolder();
+    journalMock.listDays.mockResolvedValueOnce([]);
+    journalMock.listDays.mockResolvedValue(["2026-11-10"]);
+    journalMock.pickFolder.mockResolvedValue("/tmp/new");
+
+    const { findByRole, getByRole, queryByRole } = render(App);
+    await findByRole("heading", { level: 1 });
+    expect(queryByRole("button", { name: "Tue 10" })).not.toBeInTheDocument();
+
+    await userEvent.click(getByRole("button", { name: "Change folder" }));
+
+    expect(await findByRole("button", { name: "Tue 10" })).toBeInTheDocument();
+  });
+
+  it("keeps the open day when the folder picker is cancelled", async () => {
+    withFolder();
+    journalMock.pickFolder.mockResolvedValue(null);
+
+    const { findByRole, getByRole } = render(App);
+    await findByRole("heading", { level: 1 });
+    await userEvent.click(getByRole("button", { name: "Change folder" }));
+
+    expect(getByRole("heading", { level: 1 })).toHaveTextContent(friendly(todayYmd()));
+    expect(saveSettingsMock).not.toHaveBeenCalled();
+  });
+
+  it("opens today on launch, whatever the folder holds", async () => {
+    withFolder();
+    journalMock.listDays.mockResolvedValue(["2026-09-01", "2026-11-10"]);
+
+    const { findByRole } = render(App);
+
+    expect(await findByRole("heading", { level: 1 })).toHaveTextContent(
+      friendly(todayYmd()),
+    );
+    expect(journalMock.readDay).toHaveBeenCalledWith(todayYmd());
+    expect(journalMock.readDay).not.toHaveBeenCalledWith("2026-11-10");
+  });
 });

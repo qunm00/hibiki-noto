@@ -76,9 +76,11 @@ Add `--package` to also run `tauri build`:
 
 ## Settings
 
-The Settings pane holds three values. The journal folder is the only place the
-app reads and writes. The debounce is the delay in milliseconds before a save
-after you stop typing. The default is `1000`. The idle time is the delay in
+The Settings pane shows the journal folder and holds the two timings. The
+journal folder is the only place the app reads and writes. You change it with
+the folder button in the sidebar footer. The newest note in the folder opens as
+soon as you pick the folder. The debounce is the delay in milliseconds before a
+save after you stop typing. The default is `1000`. The idle time is the delay in
 milliseconds after which the next typing opens a new block. The default is
 `300000`, or five minutes.
 

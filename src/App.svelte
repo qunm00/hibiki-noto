@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { formatDateLong, todayYmd } from "./domain/dateTime";
+  import { formatDateLong, latestDay, todayYmd } from "./domain/dateTime";
   import { normalizeSettings } from "./domain/settingsValues";
   import { formatWordCount } from "./domain/wordCount";
   import EditorHost from "./editor/EditorHost.svelte";
@@ -13,6 +13,9 @@
   let settings = $state<AppSettings | null>(null);
   let content = $state("");
   let date = $state(todayYmd());
+  // A pick changes the folder, so the sidebar has to build its tree again. The
+  // counter keys the sidebar, and a new key remounts it with the new folder.
+  let folderVersion = $state(0);
   let settingsOpen = $state(false);
   let recenterKey = $state(0);
   let wordCount = $state(0);
@@ -36,7 +39,10 @@
       await saveSettings(next);
       settings = next;
       await journal.normalizeLayout();
-      content = await journal.readDay(date);
+      // Open the newest note rather than today's empty page, so a folder full of
+      // notes renders as itself the moment it is picked.
+      await openDay(latestDay(await journal.listDays()) ?? todayYmd());
+      folderVersion += 1;
     }
   }
 
@@ -78,12 +84,15 @@
   {:else}
     <div class="layout">
       <aside class="sidebar">
-        <Sidebar
-          {journal}
-          openDate={date}
-          onOpen={openDay}
-          onOpenSettings={openSettings}
-        />
+        {#key folderVersion}
+          <Sidebar
+            {journal}
+            openDate={date}
+            onOpen={openDay}
+            onOpenSettings={openSettings}
+            onChangeFolder={chooseFolder}
+          />
+        {/key}
       </aside>
 
       <div class="editor">
@@ -92,7 +101,6 @@
             {settings}
             {recenterKey}
             onSave={applySettings}
-            onChangeFolder={chooseFolder}
             onClose={() => (settingsOpen = false)}
           />
         {/if}
