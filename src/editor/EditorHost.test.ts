@@ -26,17 +26,17 @@ describe("EditorHost", () => {
     });
   }
 
-  it("renders the block time in the margin", () => {
+  it("renders the block time on the block", () => {
     const { container } = renderDay("<!-- hibiki: 09:14 -->\n# Day");
 
     const element = container.querySelector("[data-time]");
     expect(element?.getAttribute("data-time")).toBe("09:14");
   });
 
-  // The stamp is an absolutely positioned `::before` with `top: 0` and
-  // `right: 100%`. That only lands beside its own block when the block is the
-  // containing block for its pseudo-element. A static block pushes the stamp up
-  // to `.ProseMirror` (which Tiptap gives `position: relative`), so every stamp
+  // The time is an absolutely positioned `::before` with `left: 0`, so it sits
+  // on the block's own top border. That only works when the block is the
+  // containing block for its pseudo-element. A static block pushes the pill up
+  // to `.ProseMirror` (which Tiptap gives `position: relative`), so every pill
   // piles onto the top-left corner and only the first block shows one.
   it("anchors each block time to its own block, not the editor root", () => {
     const { container } = renderDay(
@@ -52,6 +52,53 @@ describe("EditorHost", () => {
     for (const block of blocks) {
       expect(getComputedStyle(block).position).toBe("relative");
     }
+  });
+
+  // The divide is the block's own top border and the pill is that block's
+  // ::before. jsdom cannot compute pseudo-element styles, so these tests pin
+  // the border and the anchor; the pill's geometry is checked by eye in dev.
+  it("draws the divide on every timed block", () => {
+    const { container } = renderDay(
+      "<!-- hibiki: 09:00 -->\nFirst\n\n<!-- hibiki: 10:30 -->\nSecond",
+    );
+
+    const blocks = Array.from(container.querySelectorAll("[data-hibiki-block]"));
+    expect(blocks).toHaveLength(2);
+    for (const block of blocks) {
+      expect(getComputedStyle(block).borderTopWidth).toBe("1px");
+    }
+  });
+
+  it("draws the divide whatever the block's first child is", () => {
+    const { container } = renderDay(
+      "<!-- hibiki: 09:00 -->\n## Heading block\n\n<!-- hibiki: 10:00 -->\n- list block",
+    );
+
+    const blocks = Array.from(container.querySelectorAll("[data-hibiki-block]"));
+    expect(blocks).toHaveLength(2);
+    for (const block of blocks) {
+      expect(getComputedStyle(block).borderTopWidth).toBe("1px");
+      expect(getComputedStyle(block).position).toBe("relative");
+    }
+  });
+
+  it("draws no divide on text without a time", () => {
+    const { container } = renderDay("Untimed lead\n\n<!-- hibiki: 09:00 -->\nTimed");
+
+    const lead = container.querySelector(".ProseMirror > p");
+    expect(lead?.getAttribute("data-time")).toBeNull();
+    expect(getComputedStyle(lead as Element).borderTopWidth).not.toBe("1px");
+
+    const blocks = Array.from(container.querySelectorAll("[data-hibiki-block]"));
+    expect(blocks).toHaveLength(1);
+    expect(getComputedStyle(blocks[0]).borderTopWidth).toBe("1px");
+  });
+
+  it("reserves no left margin for the time", () => {
+    const { container } = renderDay("<!-- hibiki: 09:14 -->\nDay");
+
+    const host = container.querySelector(".editor-host") as HTMLElement;
+    expect(getComputedStyle(host).paddingLeft).toBe("");
   });
 
   // The placeholder is a ProseMirror node decoration, so it lives on the empty

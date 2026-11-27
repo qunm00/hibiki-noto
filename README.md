@@ -2,7 +2,8 @@
 
 hibiki-noto is a local-first daily note app. It stores one Markdown file per
 day. As you write, it splits the note into blocks and records the start time
-of each block in the left margin.
+of each block. The time shows at the top of its block, in a highlight, and a
+thin rule marks where the block starts.
 
 ## What it does
 

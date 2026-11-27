@@ -60,31 +60,32 @@
 </div>
 
 <style>
-  .editor-host {
-    position: relative;
-    padding-left: 4rem;
-  }
-
   .editor-mount :global(.ProseMirror) {
     outline: none;
     min-height: 60vh;
   }
 
   .editor-mount :global(.ProseMirror [data-hibiki-block][data-time]) {
-    /* The stamp below is absolutely positioned, so the block must own the
-       containing block. Without this the stamp anchors to `.ProseMirror`
-       (Tiptap gives it `position: relative`) and every block's stamp piles
-       onto the top-left corner. */
+    /* The pill is absolutely positioned on the divide, so the block must own
+       the containing block. The border is the divide, and it also stops the
+       first child's top margin from collapsing out of the block, so the text
+       keeps clear of the pill. */
     position: relative;
+    border-top: 1px solid #ddd;
+    margin-top: 1.5rem;
+    padding-top: 0.5rem;
   }
 
   .editor-mount :global(.ProseMirror [data-hibiki-block][data-time]::before) {
     content: attr(data-time);
     position: absolute;
-    right: 100%;
-    margin-right: 0.75rem;
+    left: 0;
     top: 0;
-    color: #94a3b8;
+    transform: translateY(-50%);
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    background: #eef2f7;
+    color: #475569;
     font-size: 0.8em;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
