@@ -75,3 +75,18 @@ export function weekdayShort(ymd: string, locale?: string): string {
     new Date(year, month - 1, day),
   );
 }
+
+/**
+ * The newest day in a list of `YYYY-MM-DD` names, or `null` for an empty list.
+ * The names compare as strings because a zero-padded day name sorts as its date
+ * does, so the answer does not depend on the list arriving sorted.
+ */
+export function latestDay(days: string[]): string | null {
+  let newest: string | null = null;
+  for (const ymd of days) {
+    if (newest === null || ymd > newest) {
+      newest = ymd;
+    }
+  }
+  return newest;
+}

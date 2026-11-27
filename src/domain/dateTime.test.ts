@@ -4,6 +4,7 @@ import {
   formatDateLong,
   formatDateYmd,
   formatTimeHm,
+  latestDay,
   monthNameEn,
   monthOf,
   todayYmd,
@@ -69,5 +70,21 @@ describe("day-part helpers", () => {
   it("returns the short weekday in the locale", () => {
     expect(weekdayShort("2026-11-09", "en-US")).toBe("Mon");
     expect(weekdayShort("2026-11-08", "en-US")).toBe("Sun");
+  });
+});
+
+describe("latestDay", () => {
+  it("takes the last of a sorted list", () => {
+    expect(latestDay(["2026-09-01", "2026-11-09", "2026-11-10"])).toBe("2026-11-10");
+  });
+
+  // The Rust side sorts, but the rule must not depend on that: a newer day in
+  // an unsorted list still wins, and a year rollover is not a string accident.
+  it("takes the newest of an unsorted list", () => {
+    expect(latestDay(["2026-11-09", "2025-12-31", "2026-01-02"])).toBe("2026-11-09");
+  });
+
+  it("returns null for a folder with no day", () => {
+    expect(latestDay([])).toBeNull();
   });
 });
