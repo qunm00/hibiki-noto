@@ -1,4 +1,4 @@
-import { render } from "@testing-library/svelte/svelte5";
+import { render, waitFor } from "@testing-library/svelte/svelte5";
 import { describe, expect, it, vi } from "vitest";
 import type { Journal } from "../services/journal";
 import EditorHost from "./EditorHost.svelte";
@@ -14,16 +14,20 @@ function makeJournal(): Journal {
 }
 
 describe("EditorHost", () => {
-  function renderDay(content: string) {
-    return render(EditorHost, {
-      props: {
-        content,
-        journal: makeJournal(),
-        date: "2026-11-09",
-        debounceMs: 1000,
-        idleMs: 1000,
-      },
-    });
+  function renderDay(content: string, onWordCount = vi.fn()) {
+    return {
+      onWordCount,
+      ...render(EditorHost, {
+        props: {
+          content,
+          journal: makeJournal(),
+          date: "2026-11-09",
+          debounceMs: 1000,
+          idleMs: 1000,
+          onWordCount,
+        },
+      }),
+    };
   }
 
   it("renders the block time on the block", () => {
@@ -117,5 +121,44 @@ describe("EditorHost", () => {
     const { container } = renderDay("Today I wrote a note.");
 
     expect(container.querySelector("[data-placeholder]")).toBeNull();
+  });
+
+  // The extension joins blocks with a space, so words across a block boundary
+  // never merge, and the `<!-- hibiki: HH:MM -->` marker is an attribute, so
+  // it never reaches the text.
+  it("reports the words of every block", async () => {
+    const { onWordCount } = renderDay(
+      "<!-- hibiki: 09:00 -->\nFirst block here\n\n<!-- hibiki: 10:30 -->\nSecond one, ok?",
+    );
+
+    await waitFor(() => {
+      expect(onWordCount).toHaveBeenCalledWith(6);
+    });
+  });
+
+  it("reports no words for an empty day", async () => {
+    const { onWordCount } = renderDay("");
+
+    await waitFor(() => {
+      expect(onWordCount).toHaveBeenCalledWith(0);
+    });
+  });
+
+  it("counts untimed text above the first block", async () => {
+    const { onWordCount } = renderDay("Some text that predates the app.");
+
+    await waitFor(() => {
+      expect(onWordCount).toHaveBeenCalledWith(6);
+    });
+  });
+
+  it("counts the text inside a heading block and a list block", async () => {
+    const { onWordCount } = renderDay(
+      "<!-- hibiki: 09:00 -->\n## Heading block\n\n<!-- hibiki: 10:00 -->\n- one\n- two",
+    );
+
+    await waitFor(() => {
+      expect(onWordCount).toHaveBeenCalledWith(4);
+    });
   });
 });

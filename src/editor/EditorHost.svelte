@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import type { Journal } from "../services/journal";
   import { createBlockSession } from "./blockSession";
-  import { createEditor } from "./editor";
+  import { createEditor, reportWordCount } from "./editor";
 
   let {
     content,
@@ -10,12 +10,14 @@
     date,
     debounceMs,
     idleMs,
+    onWordCount = () => {},
   }: {
     content: string;
     journal: Journal;
     date: string;
     debounceMs: number;
     idleMs: number;
+    onWordCount?: (count: number) => void;
   } = $props();
 
   let editorEl: HTMLElement | undefined;
@@ -41,7 +43,15 @@
     });
     session = activeSession;
 
+    // The app passes a named function, so capturing it once is safe, and a
+    // fresh parent render must not tear the editor down.
+    const stopReporting = reportWordCount(
+      editor,
+      untrack(() => onWordCount),
+    );
+
     return () => {
+      stopReporting();
       activeSession.dispose();
       session = null;
       editor.destroy();
