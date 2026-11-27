@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { countWords, formatWordCount } from "./wordCount";
 
 describe("countWords", () => {
@@ -17,6 +17,21 @@ describe("countWords", () => {
 
   it("counts a Japanese sentence as several words, not one", () => {
     expect(countWords("日本語の文章です。")).toBeGreaterThan(1);
+  });
+
+  // A WebView older than WebKit 14.1 has no `Intl.Segmenter`. The count is worth
+  // less than the app, so it degrades to a space split instead of failing at
+  // import time and leaving an empty window.
+  it("keeps counting when the runtime has no Intl.Segmenter", async () => {
+    vi.resetModules();
+    vi.stubGlobal("Intl", { Segmenter: undefined } as unknown as typeof Intl);
+
+    try {
+      const fresh = await import("./wordCount");
+      expect(fresh.countWords("hello there")).toBe(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
