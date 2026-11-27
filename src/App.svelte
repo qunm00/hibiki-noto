@@ -87,10 +87,6 @@
       </aside>
 
       <div class="editor">
-        <header>
-          <h1>{formatDateLong(date)}</h1>
-        </header>
-
         {#if settingsOpen}
           <SettingsDialog
             {settings}
@@ -101,35 +97,46 @@
           />
         {/if}
 
-        <EditorHost
-          {content}
-          {journal}
-          {date}
-          debounceMs={settings.debounceMs}
-          idleMs={settings.idleMs}
-          onWordCount={handleWordCount}
-        />
+        <div class="editor-scroll">
+          <header>
+            <h1>{formatDateLong(date)}</h1>
+          </header>
+
+          <EditorHost
+            {content}
+            {journal}
+            {date}
+            debounceMs={settings.debounceMs}
+            idleMs={settings.idleMs}
+            onWordCount={handleWordCount}
+          />
+        </div>
+
+        <footer class="status-bar">
+          <span>{formatWordCount(wordCount)}</span>
+        </footer>
       </div>
     </div>
-
-    <footer class="status-bar">
-      <span>{formatWordCount(wordCount)}</span>
-    </footer>
   {/if}
 </main>
 
 <style>
+  /* The browser gives `body` an 8px margin, which pushes a `height: 100vh`
+     page past the bottom of the window and clips the status bar. The panes
+     own their scrolling, so the page never scrolls. */
+  :global(body) {
+    margin: 0;
+    overflow: hidden;
+  }
+
   main {
     height: 100vh;
     font-family: system-ui, sans-serif;
-    display: flex;
-    flex-direction: column;
   }
 
   .layout {
     display: flex;
-    flex: 1;
-    min-height: 0;
+    height: 100%;
   }
 
   .sidebar {
@@ -140,10 +147,22 @@
     overflow: hidden;
   }
 
+  /* The editor column holds the writing area, which scrolls, and the status
+     bar, which does not. The bar spans this column only, so it never sits
+     under the sidebar. */
   .editor {
     flex: 1;
-    padding: 2rem 1rem;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .editor-scroll {
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
+    padding: 2rem 1rem;
   }
 
   header {

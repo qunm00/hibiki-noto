@@ -289,14 +289,40 @@ describe("App", () => {
     expect(await findByText("6 words")).toBeInTheDocument();
   });
 
-  // The editor column scrolls. A bar inside it would scroll away with the
-  // text, so the bar has to be a sibling of the layout.
+  // The bar belongs to the editor column, not the window: it spans the writing
+  // area only, so it never sits under the sidebar.
+  it("puts the bar inside the editor column and not under the sidebar", async () => {
+    withFolder();
+
+    const { findByText } = render(App);
+    await findByText("0 words");
+
+    const bar = document.querySelector(".status-bar");
+    expect(bar?.closest(".editor")).not.toBeNull();
+    expect(bar?.closest(".sidebar")).toBeNull();
+  });
+
+  // The editor body scrolls. A bar inside that scroller would scroll away with
+  // the text, so the bar has to sit outside it and inside the editor column.
   it("keeps the bar out of the editor's scroll box", async () => {
     withFolder();
 
     const { findByText } = render(App);
     await findByText("0 words");
 
-    expect(document.querySelector(".status-bar")?.closest(".editor")).toBeNull();
+    expect(document.querySelector(".status-bar")?.closest(".editor-scroll")).toBeNull();
+  });
+
+  // The browser gives `body` an 8px margin. `main` is `height: 100vh`, so that
+  // margin pushes the bottom of the page, and the bar with it, out of the
+  // window and cuts the count in half.
+  it("fills the window instead of overflowing it", async () => {
+    withFolder();
+
+    const { findByText } = render(App);
+    await findByText("0 words");
+
+    expect(getComputedStyle(document.body).margin).toBe("0px");
+    expect(getComputedStyle(document.body).overflow).toBe("hidden");
   });
 });
