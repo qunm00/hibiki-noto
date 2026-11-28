@@ -5,6 +5,7 @@ export type Journal = {
   pickFolder(): Promise<string | null>;
   readDay(date: string): Promise<string>;
   writeDay(date: string, content: string): Promise<void>;
+  ensureDay(date: string): Promise<boolean>;
   listDays(): Promise<string[]>;
   normalizeLayout(): Promise<void>;
 };
@@ -19,6 +20,9 @@ export function createJournal(): Journal {
     },
     writeDay(date, content) {
       return invoke<void>("journal_write_day", { date, content });
+    },
+    ensureDay(date) {
+      return invoke<boolean>("journal_ensure_day", { date });
     },
     listDays() {
       return invoke<string[]>("journal_list_days");

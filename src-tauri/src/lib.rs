@@ -13,6 +13,7 @@ pub fn run() {
             settings::settings_set,
             commands::journal::journal_read_day,
             commands::journal::journal_write_day,
+            commands::journal::journal_ensure_day,
             commands::journal::journal_list_days,
             commands::journal::journal_normalize_layout,
             commands::journal::journal_pick_folder,

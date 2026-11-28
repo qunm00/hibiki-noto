@@ -26,6 +26,11 @@ timestamp markers.
 The app reads and writes only the journal folder you choose. It works offline.
 You sync the folder yourself, for example with Syncthing.
 
+On a new day the app creates the file for that day when it starts, so the note
+exists in the folder before you type. If today's note is missing while you read
+an older note, a line at the top of the editor offers to create it. The dismiss
+button hides that line until you quit the app.
+
 ## Requirements
 
 You need Node.js, pnpm, and Rust stable. On macOS you also need the Xcode

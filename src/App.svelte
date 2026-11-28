@@ -6,6 +6,7 @@
   import EditorHost from "./editor/EditorHost.svelte";
   import { createJournal } from "./services/journal";
   import { type AppSettings, loadSettings, saveSettings } from "./services/settings";
+  import MissingTodayBar from "./ui/MissingTodayBar.svelte";
   import SettingsDialog from "./ui/SettingsDialog.svelte";
   import Sidebar from "./ui/Sidebar.svelte";
 
@@ -19,17 +20,23 @@
   let settingsOpen = $state(false);
   let recenterKey = $state(0);
   let wordCount = $state(0);
+  // True while today's file is in the journal. The bar reads it.
+  let todayExists = $state(true);
+  // A dismiss lasts for this session only, so it is not saved.
+  let dismissed = $state(false);
 
   onMount(async () => {
     // The settings file can hold values the current UI cannot produce, such as
     // a zero timer written by the old pane. Normalize on load so the block
     // timers never see them, and write the corrected values on the next save.
     const loaded = normalizeSettings(await loadSettings());
-    settings = loaded;
     if (loaded.journalDir !== null) {
       await journal.normalizeLayout();
-      content = await journal.readDay(date);
+      // Open the day before the panes mount, so the sidebar reads a day list
+      // that already holds today's new file and never has to list twice.
+      await openDay(date);
     }
+    settings = loaded;
   });
 
   async function chooseFolder(): Promise<void> {
@@ -47,9 +54,30 @@
   }
 
   async function openDay(next: string): Promise<void> {
+    if (next === todayYmd()) {
+      const created = await journal.ensureDay(next);
+      if (created) {
+        // A new row appeared, so the sidebar has to build its tree again.
+        folderVersion += 1;
+      }
+      // The create either wrote the file or found it, so today exists now.
+      todayExists = true;
+    } else {
+      todayExists = (await journal.listDays()).includes(todayYmd());
+    }
     const nextContent = await journal.readDay(next);
     date = next;
     content = nextContent;
+  }
+
+  /** Creates today's note from the bar, and keeps the page when that fails. */
+  async function createToday(): Promise<void> {
+    try {
+      await openDay(todayYmd());
+    } catch {
+      // A failed create leaves the page and the bar as they were. The app has
+      // no error surface today, and this failure reads like a failed save.
+    }
   }
 
   /** Opens the settings, or brings an open dialog back to the center. */
@@ -102,6 +130,14 @@
             {recenterKey}
             onSave={applySettings}
             onClose={() => (settingsOpen = false)}
+          />
+        {/if}
+
+        {#if !dismissed && !todayExists && date !== todayYmd()}
+          <MissingTodayBar
+            today={todayYmd()}
+            onCreate={createToday}
+            onDismiss={() => (dismissed = true)}
           />
         {/if}
 

@@ -8,6 +8,7 @@ function makeJournal(): Journal {
     pickFolder: vi.fn().mockResolvedValue(null),
     readDay: vi.fn().mockResolvedValue(""),
     writeDay: vi.fn().mockResolvedValue(undefined),
+    ensureDay: vi.fn().mockResolvedValue(false),
     listDays: vi.fn().mockResolvedValue([]),
     normalizeLayout: vi.fn().mockResolvedValue(undefined),
   };

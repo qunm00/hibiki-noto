@@ -168,6 +168,30 @@ pub fn resolve_journal_dir(settings: &Settings) -> Result<PathBuf, CommandError>
     }
 }
 
+/// Moves a stray `{date}.md` from anywhere in the tree to its canonical path,
+/// so a note that arrived from another machine in a wrong folder is never left
+/// behind. Returns true when a file was moved. The canonical file is never a
+/// candidate, so a note is never renamed onto itself.
+fn adopt_stray_day(journal_dir: &Path, date: &str, canonical: &Path) -> Result<bool, CommandError> {
+    let wanted = format!("{date}.md");
+    for candidate in walk_day_files(journal_dir)? {
+        if candidate == canonical {
+            continue;
+        }
+        if candidate
+            .file_name()
+            .is_some_and(|n| n.to_string_lossy() == wanted)
+        {
+            if let Some(parent) = canonical.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::rename(&candidate, canonical)?;
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// Reads a day file from its canonical nested path. When that file is missing
 /// but a file named exactly `{date}.md` sits elsewhere in the tree, it is moved
 /// to the canonical path first (self-heal), then read. A truly missing file is
@@ -177,23 +201,29 @@ pub fn read_day(journal_dir: &Path, date: &str) -> Result<String, CommandError> 
     match std::fs::read_to_string(&path) {
         Ok(text) => Ok(text),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            let wanted = format!("{date}.md");
-            for candidate in walk_day_files(journal_dir)? {
-                if candidate
-                    .file_name()
-                    .is_some_and(|n| n.to_string_lossy() == wanted)
-                {
-                    if let Some(parent) = path.parent() {
-                        std::fs::create_dir_all(parent)?;
-                    }
-                    std::fs::rename(&candidate, &path)?;
-                    return Ok(std::fs::read_to_string(&path)?);
-                }
+            if adopt_stray_day(journal_dir, date, &path)? {
+                return Ok(std::fs::read_to_string(&path)?);
             }
             Ok(String::new())
         }
         Err(error) => Err(error.into()),
     }
+}
+
+/// Creates an empty day file at its canonical path when the day is missing.
+/// A stray file for the day is adopted first, so an empty file can never hide a
+/// note that arrived from another machine. Returns true when this call created
+/// the file, and false when it already existed or was adopted.
+pub fn ensure_day(journal_dir: &Path, date: &str) -> Result<bool, CommandError> {
+    let path = canonical_day_path(journal_dir, date)?;
+    if path.exists() {
+        return Ok(false);
+    }
+    if adopt_stray_day(journal_dir, date, &path)? {
+        return Ok(false);
+    }
+    write_atomic(&path, b"")?;
+    Ok(true)
 }
 
 /// Writes a day file atomically at its canonical nested path, with the UTF-8
@@ -266,6 +296,13 @@ pub fn journal_write_day(
     let settings = crate::settings::load_settings(&app);
     let journal_dir = resolve_journal_dir(&settings)?;
     write_day(&journal_dir, &date, &content)
+}
+
+#[tauri::command]
+pub fn journal_ensure_day(app: AppHandle, date: String) -> Result<bool, CommandError> {
+    let settings = crate::settings::load_settings(&app);
+    let journal_dir = resolve_journal_dir(&settings)?;
+    ensure_day(&journal_dir, &date)
 }
 
 #[tauri::command]
@@ -443,5 +480,67 @@ mod tests {
         crate::settings::save_settings_file(&path, &after).expect("save");
         let loaded = crate::settings::load_settings_file(&path);
         assert_eq!(loaded.journal_dir, Some("/tmp/journal".to_string()));
+    }
+
+    #[test]
+    fn ensure_day_creates_an_empty_file_and_its_month_folders() {
+        let dir = scratch("ensure-create");
+        let created = ensure_day(&dir, "2026-11-09").unwrap();
+
+        let path = dir.join("2026").join("11-November").join("2026-11-09.md");
+        assert!(created);
+        assert_eq!(std::fs::read(&path).unwrap(), Vec::<u8>::new());
+        // A second call finds the file and reports that it created nothing.
+        assert!(!ensure_day(&dir, "2026-11-09").unwrap());
+        assert_eq!(std::fs::read(&path).unwrap(), Vec::<u8>::new());
+    }
+
+    #[test]
+    fn ensure_day_keeps_an_existing_file_and_its_bytes() {
+        let dir = scratch("ensure-existing");
+        let path = dir.join("2026").join("11-November").join("2026-11-09.md");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "<!-- hibiki: 09:12 -->\nkept\n").unwrap();
+
+        assert!(!ensure_day(&dir, "2026-11-09").unwrap());
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "<!-- hibiki: 09:12 -->\nkept\n"
+        );
+    }
+
+    #[test]
+    fn ensure_day_adopts_a_stray_day_instead_of_writing_an_empty_one() {
+        let dir = scratch("ensure-stray");
+        let stray = dir.join("2025").join("12-December").join("2026-11-09.md");
+        std::fs::create_dir_all(stray.parent().unwrap()).unwrap();
+        std::fs::write(&stray, "from the other machine\n").unwrap();
+
+        assert!(!ensure_day(&dir, "2026-11-09").unwrap());
+
+        let canonical = dir.join("2026").join("11-November").join("2026-11-09.md");
+        assert_eq!(
+            std::fs::read_to_string(&canonical).unwrap(),
+            "from the other machine\n"
+        );
+        assert!(!stray.exists());
+    }
+
+    #[test]
+    fn ensure_day_rejects_a_bad_date() {
+        let dir = scratch("ensure-bad-date");
+        let error = ensure_day(&dir, "../2026-11-09").unwrap_err();
+        assert_eq!(error.code, "invalid_date");
+    }
+
+    #[test]
+    fn read_day_still_adopts_a_stray_day() {
+        let dir = scratch("read-stray");
+        let stray = dir.join("2025").join("12-December").join("2026-11-09.md");
+        std::fs::create_dir_all(stray.parent().unwrap()).unwrap();
+        std::fs::write(&stray, "moved on read\n").unwrap();
+
+        assert_eq!(read_day(&dir, "2026-11-09").unwrap(), "moved on read\n");
+        assert!(!stray.exists());
     }
 }

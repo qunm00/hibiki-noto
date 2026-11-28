@@ -11,6 +11,7 @@ const { loadSettingsMock, saveSettingsMock, journalMock, timingCalls } = vi.hois
       pickFolder: vi.fn(),
       readDay: vi.fn(),
       writeDay: vi.fn(),
+      ensureDay: vi.fn(),
       listDays: vi.fn(),
       normalizeLayout: vi.fn(),
     },
@@ -65,6 +66,8 @@ describe("App", () => {
     journalMock.pickFolder.mockReset();
     journalMock.readDay.mockReset();
     journalMock.writeDay.mockReset();
+    journalMock.ensureDay.mockReset();
+    journalMock.ensureDay.mockResolvedValue(false);
     journalMock.listDays.mockReset();
     journalMock.listDays.mockResolvedValue([]);
     journalMock.normalizeLayout.mockReset();
@@ -131,6 +134,130 @@ describe("App", () => {
     await findByRole("heading", { level: 1 });
     expect(screen.queryByRole("button", { name: "Open day" })).not.toBeInTheDocument();
     await userEvent.click(await findByRole("button", { name: "Sun 08" }));
+
+    expect(getByRole("heading", { level: 1 })).toHaveTextContent(friendly("2026-11-08"));
+  });
+
+  it("creates today's note on launch, before reading it", async () => {
+    withFolder();
+
+    render(App);
+
+    await waitFor(() => expect(journalMock.ensureDay).toHaveBeenCalledWith(todayYmd()));
+    expect(journalMock.ensureDay.mock.invocationCallOrder[0]).toBeLessThan(
+      journalMock.readDay.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("does not create a note when no folder is set", async () => {
+    loadSettingsMock.mockResolvedValue({
+      journalDir: null,
+      debounceMs: 1000,
+      idleMs: 300_000,
+    });
+    journalMock.readDay.mockResolvedValue("");
+
+    render(App);
+    await screen.findByText("Choose a folder for your journal.");
+
+    expect(journalMock.ensureDay).not.toHaveBeenCalled();
+  });
+
+  it("does not create a note when another day opens", async () => {
+    withFolder();
+    journalMock.listDays.mockResolvedValue(["2026-11-08"]);
+
+    const { findByRole } = render(App);
+    await userEvent.click(await findByRole("button", { name: "Sun 08" }));
+
+    expect(journalMock.ensureDay).toHaveBeenCalledTimes(1);
+    expect(journalMock.ensureDay).toHaveBeenCalledWith(todayYmd());
+  });
+
+  it("creates today's note when the Today button is pressed", async () => {
+    withFolder();
+    journalMock.listDays.mockResolvedValue(["2026-11-08"]);
+
+    const { findByRole } = render(App);
+    await userEvent.click(await findByRole("button", { name: "Sun 08" }));
+    await userEvent.click(await findByRole("button", { name: "Today" }));
+
+    expect(journalMock.ensureDay).toHaveBeenCalledTimes(2);
+    expect(journalMock.ensureDay).toHaveBeenLastCalledWith(todayYmd());
+  });
+
+  it("hides the bar on today's page", async () => {
+    withFolder();
+
+    const { findByRole } = render(App);
+    await findByRole("heading", { level: 1 });
+
+    expect(
+      screen.queryByText(`There is no note for ${friendly(todayYmd())}.`),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the bar on another day while today's note is missing", async () => {
+    withFolder();
+    journalMock.listDays.mockResolvedValue(["2026-11-08"]);
+
+    const { findByRole, findByText } = render(App);
+    await userEvent.click(await findByRole("button", { name: "Sun 08" }));
+
+    expect(
+      await findByText(`There is no note for ${friendly(todayYmd())}.`),
+    ).toBeInTheDocument();
+  });
+
+  it("hides the bar when today's note exists", async () => {
+    withFolder();
+    journalMock.listDays.mockResolvedValue(["2026-11-08", todayYmd()]);
+
+    const { findByRole } = render(App);
+    await userEvent.click(await findByRole("button", { name: "Sun 08" }));
+
+    expect(
+      screen.queryByText(`There is no note for ${friendly(todayYmd())}.`),
+    ).not.toBeInTheDocument();
+  });
+
+  it("hides the bar after a dismiss", async () => {
+    withFolder();
+    journalMock.listDays.mockResolvedValue(["2026-11-07", "2026-11-08"]);
+
+    const { findByRole } = render(App);
+    await userEvent.click(await findByRole("button", { name: "Sun 08" }));
+    await userEvent.click(await findByRole("button", { name: "Dismiss" }));
+    await userEvent.click(await findByRole("button", { name: "Sat 07" }));
+
+    expect(
+      screen.queryByText(`There is no note for ${friendly(todayYmd())}.`),
+    ).not.toBeInTheDocument();
+  });
+
+  it("creates today's note from the bar and opens today", async () => {
+    withFolder();
+    journalMock.listDays.mockResolvedValue(["2026-11-08"]);
+    journalMock.ensureDay.mockResolvedValue(true);
+
+    const { findByRole, getByRole } = render(App);
+    await userEvent.click(await findByRole("button", { name: "Sun 08" }));
+    await userEvent.click(await findByRole("button", { name: "Create today's note" }));
+
+    expect(journalMock.ensureDay).toHaveBeenLastCalledWith(todayYmd());
+    expect(getByRole("heading", { level: 1 })).toHaveTextContent(friendly(todayYmd()));
+  });
+
+  it("keeps the page when the create fails", async () => {
+    withFolder();
+    journalMock.listDays.mockResolvedValue(["2026-11-08"]);
+    journalMock.ensureDay
+      .mockResolvedValueOnce(false)
+      .mockRejectedValueOnce(new Error("permission denied"));
+
+    const { findByRole, getByRole } = render(App);
+    await userEvent.click(await findByRole("button", { name: "Sun 08" }));
+    await userEvent.click(await findByRole("button", { name: "Create today's note" }));
 
     expect(getByRole("heading", { level: 1 })).toHaveTextContent(friendly("2026-11-08"));
   });

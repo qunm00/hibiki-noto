@@ -27,6 +27,13 @@ describe("createJournal", () => {
     });
   });
 
+  it("ensureDay forwards journal_ensure_day with the date and returns the flag", async () => {
+    invokeMock.mockResolvedValue(true);
+    const result = await createJournal().ensureDay("2026-11-09");
+    expect(invokeMock).toHaveBeenCalledWith("journal_ensure_day", { date: "2026-11-09" });
+    expect(result).toBe(true);
+  });
+
   it("listDays forwards journal_list_days and returns the list", async () => {
     invokeMock.mockResolvedValue(["2026-11-09", "2026-11-10"]);
     const result = await createJournal().listDays();

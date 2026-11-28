@@ -26,6 +26,7 @@ describe("createBlockSession", () => {
       pickFolder: vi.fn().mockResolvedValue(null),
       readDay: vi.fn().mockResolvedValue(""),
       writeDay,
+      ensureDay: vi.fn().mockResolvedValue(false),
       listDays: vi.fn().mockResolvedValue([]),
       normalizeLayout: vi.fn().mockResolvedValue(undefined),
     };
@@ -121,6 +122,7 @@ describe("createBlockSession", () => {
       pickFolder: vi.fn().mockResolvedValue(null),
       readDay: vi.fn().mockResolvedValue(""),
       writeDay,
+      ensureDay: vi.fn().mockResolvedValue(false),
       listDays: vi.fn().mockResolvedValue([]),
       normalizeLayout: vi.fn().mockResolvedValue(undefined),
     };

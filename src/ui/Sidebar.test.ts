@@ -10,6 +10,7 @@ function makeJournal(days: string[]): Journal {
     pickFolder: vi.fn().mockResolvedValue(null),
     readDay: vi.fn().mockResolvedValue(""),
     writeDay: vi.fn().mockResolvedValue(undefined),
+    ensureDay: vi.fn().mockResolvedValue(false),
     listDays: vi.fn().mockResolvedValue(days),
     normalizeLayout: vi.fn().mockResolvedValue(undefined),
   };
