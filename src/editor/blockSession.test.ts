@@ -205,4 +205,19 @@ describe("createBlockSession", () => {
     vi.advanceTimersByTime(500);
     expect(writeDay).toHaveBeenCalledTimes(1);
   });
+
+  it("opens no extra block on the stamp's own split", () => {
+    vi.setSystemTime(new Date(2026, 10, 9, 9, 14, 0));
+    const { editor } = setup();
+
+    editor.chain().focus().insertContent("one").run();
+    // Past the idle window, so the old behaviour would treat the split as an
+    // insertion after a pause and open a third block at it.
+    vi.setSystemTime(new Date(2026, 10, 9, 9, 20, 0));
+    editor.commands.stampBlockTime();
+
+    const blocks = editor.getJSON().content ?? [];
+    expect(blocks.length).toBe(2);
+    expect(blocks.map((block) => block.attrs?.time)).toEqual(["09:14", "09:20"]);
+  });
 });

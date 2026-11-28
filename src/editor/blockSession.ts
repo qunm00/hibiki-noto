@@ -9,6 +9,7 @@ import {
 } from "../domain/blockTiming";
 import { formatTimeHm } from "../domain/dateTime";
 import type { Journal } from "../services/journal";
+import { STAMP_META } from "./stampBlock";
 
 /**
  * Owns the live writing-block state for one day: it opens a block on an
@@ -127,8 +128,12 @@ export function createBlockSession(args: {
 
     const current = now();
     const kind = editKind(transaction);
+    // The manual stamp splits on purpose. A split is a ReplaceStep with
+    // `from === to`, so `insertionInfo` reads it as an insertion, and without
+    // this guard one press would open a second block at the split.
+    const stamped = transaction.getMeta(STAMP_META) === true;
 
-    if (kind === "insert") {
+    if (kind === "insert" && !stamped) {
       const info = insertionInfo(transaction);
       if (
         info !== null &&

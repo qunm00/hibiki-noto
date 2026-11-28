@@ -12,6 +12,14 @@ start typing. When you stop typing for the idle time, your next keystroke
 opens a new block. Each block keeps its start time, and editing an old block
 does not move that time. Deleting text never opens a new block.
 
+Press Ctrl+Shift+T, or Cmd+Shift+T on macOS, to place a time yourself. The note
+splits at the caret, so the text above keeps its time and the text from the
+caret down takes the current time. At the very start of a band the note does not
+split, because a split there would leave an empty band above: that band takes
+the current time instead. If you highlight text first, the highlighted blocks
+take the current time and nothing splits, and a highlighted block that already
+has a time keeps it.
+
 The timestamps live inside the file as hidden comments:
 
     <!-- hibiki: HH:MM -->

@@ -416,6 +416,16 @@ describe("App", () => {
     expect(await findByText("6 words")).toBeInTheDocument();
   });
 
+  it("shows the stamp shortcut in the status bar", async () => {
+    withFolder();
+
+    const { findByText } = render(App);
+    const hint = await findByText("Ctrl/⌘+Shift+T");
+
+    expect(hint.closest(".status-bar")).not.toBeNull();
+    expect(hint.closest(".editor-scroll")).toBeNull();
+  });
+
   // The bar belongs to the editor column, not the window: it spans the writing
   // area only, so it never sits under the sidebar.
   it("puts the bar inside the editor column and not under the sidebar", async () => {

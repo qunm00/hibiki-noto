@@ -157,6 +157,8 @@
         </div>
 
         <footer class="status-bar">
+          <!-- The stamp has no button, so the bar is where a writer finds it. -->
+          <span class="stamp-hint"> <span>Ctrl/⌘+Shift+T</span> stamp a time </span>
           <span>{formatWordCount(wordCount)}</span>
         </footer>
       </div>
@@ -225,12 +227,16 @@
 
   .status-bar {
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
     align-items: center;
     padding: 0.25rem 1rem;
     border-top: 1px solid #ddd;
     color: #475569;
     font-size: 0.8rem;
     font-variant-numeric: tabular-nums;
+  }
+
+  .stamp-hint {
+    color: #94a3b8;
   }
 </style>
