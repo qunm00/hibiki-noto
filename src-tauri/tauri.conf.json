@@ -34,5 +34,13 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "PENDING_GENERATE_WITH_pnpm_tauri_signer_generate",
+      "endpoints": [
+        "https://github.com/qunm00/hibiki-noto/releases/latest/download/latest.json"
+      ]
+    }
   }
 }
