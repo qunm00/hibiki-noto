@@ -73,6 +73,15 @@ The bundles land in `src-tauri/target/release/bundle/`. On macOS this build is
 not Apple code signed. macOS shows a "cannot verify developer" warning. To open
 the app, Control-click it and choose Open.
 
+## Change the app icon
+
+`app-icon.svg` in the repository root holds the artwork on the Apple grid: a
+1024 canvas with an 824 rounded square at corner radius 185.4. Run this command
+in the repository root to rebuild every size in `src-tauri/icons` for every
+platform:
+
+    pnpm tauri icon app-icon.svg
+
 ## Check the work
 
 Run this command in the repository root:
