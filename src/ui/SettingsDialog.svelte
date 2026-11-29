@@ -50,8 +50,10 @@
   let updateState = $state<UpdateState>({ phase: "idle" });
   const status = $derived(updateStatusLine(updateState));
 
-  // A check that installs something restarts the app, so the status line has to
-  // survive long enough to be read: the restart follows one frame later.
+  // A check that installs something restarts the app. The status line is set
+  // before the restart is asked for, so it is on screen whenever the restart
+  // takes more than a frame, and the restarted app is its own confirmation
+  // when it does not.
   async function pressCheckForUpdate(): Promise<void> {
     if (updateState.phase === "checking") {
       return;
