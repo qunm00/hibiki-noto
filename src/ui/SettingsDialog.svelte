@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getVersion } from "@tauri-apps/api/app";
   import { onDestroy, onMount } from "svelte";
   import {
     DEFAULT_DEBOUNCE_MS,
@@ -13,7 +14,9 @@
     normalizeSettings,
     secondsToMs,
   } from "../domain/settingsValues";
+  import { type UpdateState, updateStatusLine } from "../domain/updateStatus";
   import type { AppSettings } from "../services/settings";
+  import { checkForUpdate, restartApp } from "../services/update";
 
   let {
     settings,
@@ -43,6 +46,30 @@
 
   const folder = $derived(settings.journalDir ?? "No folder chosen");
 
+  let version = $state("");
+  let updateState = $state<UpdateState>({ phase: "idle" });
+  const status = $derived(updateStatusLine(updateState));
+
+  // A check that installs something restarts the app, so the status line has to
+  // survive long enough to be read: the restart follows one frame later.
+  async function pressCheckForUpdate(): Promise<void> {
+    if (updateState.phase === "checking") {
+      return;
+    }
+    updateState = { phase: "checking" };
+    try {
+      const installed = await checkForUpdate();
+      if (installed === null) {
+        updateState = { phase: "current" };
+        return;
+      }
+      updateState = { phase: "installed", version: installed };
+      await restartApp();
+    } catch (reason) {
+      updateState = { phase: "failed", reason: String(reason) };
+    }
+  }
+
   // The dialog never remembers a position, and the gear recenters it.
   $effect(() => {
     if (seenRecenterKey !== undefined && recenterKey !== seenRecenterKey) {
@@ -65,6 +92,11 @@
   }
 
   onMount(() => {
+    // The dialog must still render where there is no Tauri, as in the jsdom
+    // tests: a failed version read leaves the placeholder dot.
+    void getVersion()
+      .then((value) => (version = value))
+      .catch(() => {});
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   });
@@ -174,6 +206,24 @@
     </div>
   </div>
 
+  <div class="field">
+    <span class="label">Version</span>
+    <div class="row">
+      <p class="version">{version === "" ? "…" : `Version ${version}`}</p>
+      <button
+        type="button"
+        class="update"
+        disabled={updateState.phase === "checking"}
+        onclick={pressCheckForUpdate}
+      >
+        Check for updates
+      </button>
+    </div>
+    {#if status !== ""}
+      <p class="status" role="status">{status}</p>
+    {/if}
+  </div>
+
   <button type="button" class="restore" onclick={restoreDefaults}>
     Restore defaults
   </button>
@@ -263,6 +313,35 @@
 
   .unit {
     color: #666;
+  }
+
+  .version {
+    margin: 0;
+    color: #555;
+  }
+
+  .update {
+    margin-left: auto;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid #ccc;
+    border-radius: 0.25rem;
+    background: none;
+    cursor: pointer;
+  }
+
+  .update:hover:enabled {
+    background: #f0f0f0;
+  }
+
+  .update:disabled {
+    color: #999;
+    cursor: default;
+  }
+
+  .status {
+    margin: 0;
+    color: #555;
+    font-size: 0.85rem;
   }
 
   .restore {
