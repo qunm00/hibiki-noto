@@ -96,15 +96,39 @@ Add `--package` to also run `tauri build`:
 
     bash scripts/verify.sh --package
 
+## Release
+
+A release is a tag. The pipeline does the rest.
+
+1. Bump the version in `package.json`, `src-tauri/Cargo.toml`, and
+   `src-tauri/tauri.conf.json`. The three must agree, and the tag must match
+   them. The pipeline stops when they do not.
+2. Check the bundles on a Mac with `bash scripts/verify.sh --package`.
+3. Push the tag: `git tag -a v0.1.0 -m "hibiki-noto 0.1.0"`, then
+   `git push origin v0.1.0`.
+
+The workflow in `.github/workflows/release.yml` builds on a macOS runner and
+publishes the dmg, the updater payload, its signature, and `latest.json`. To
+build a tag that already exists, run the workflow by hand and give it the tag
+name.
+
+The build is not Apple code signed and not notarized. macOS shows the "cannot
+verify developer" warning on the first launch. To open the app, Control-click it
+and choose Open.
+
+The app looks for a new version only when you ask. Open Settings and press
+Check for updates.
+
 ## Settings
 
-The Settings pane shows the journal folder and holds the two timings. The
-journal folder is the only place the app reads and writes. You change it with
-the folder button in the sidebar footer. The newest note in the folder opens as
-soon as you pick the folder. The debounce is the delay in milliseconds before a
-save after you stop typing. The default is `1000`. The idle time is the delay in
-milliseconds after which the next typing opens a new block. The default is
-`300000`, or five minutes.
+The Settings pane shows the journal folder, the two timings, and the update
+check. The journal folder is the only place the app reads and writes. You change
+it with the folder button in the sidebar footer. The newest note in the folder
+opens as soon as you pick the folder. The debounce is the delay in milliseconds
+before a save after you stop typing. The default is `1000`. The idle time is the
+delay in milliseconds after which the next typing opens a new block. The default
+is `300000`, or five minutes. The update check reads the release feed and
+installs a newer version in place. It runs only when you press the button.
 
 ## Tech
 

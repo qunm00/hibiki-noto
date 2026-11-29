@@ -23,6 +23,9 @@ the full reasoning.
   uses the default `src-tauri/target`. The sandbox uses its own folder.
 - Never repair a broken install with `rm -rf node_modules`. Run
   `pnpm install --force` instead. That command prepares both platforms.
+- The release build runs on a GitHub macOS runner (`release.yml`), so the
+  sandbox does not bundle a release. `scripts/verify.sh` without `--package`
+  is the whole check it needs.
 
 ## Agent setup (Linux sandbox)
 
