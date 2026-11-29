@@ -161,3 +161,7 @@ installs a newer version in place. It runs only when you press the button.
 The app uses Tauri 2 with a Svelte 5 and TypeScript frontend. The editor is
 Tiptap 3. A small Rust backend owns the journal folder and saves each file
 without leaving a half-written file behind.
+
+## License
+
+MIT. See `LICENSE`. The libraries the app bundles keep their own licenses.

@@ -2,6 +2,7 @@
   "name": "hibiki-noto",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "description": "Local-first daily note app with per-block timestamps, built with Tauri.",
   "scripts": {

@@ -3,6 +3,7 @@ name = "hibiki-noto"
 version = "0.1.0"
 description = "Local-first daily note app with per-block timestamps"
 authors = ["hibiki-noto"]
+license = "MIT"
 edition = "2021"
 
 [lib]
