@@ -1,0 +1,90 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build and publish
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  macos:
+    # Apple Silicon runner. The build is arm64 only; Tauri does not
+    # cross-compile desktop bundles, so an Intel build needs its own job.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+
+      - uses: pnpm/action-setup@v5
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Run the gates
+        run: bash scripts/verify.sh
+
+      - name: Refuse to publish an unconfigured or mislabelled tree
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::Set the repository secret TAURI_SIGNING_PRIVATE_KEY to the text of ~/.tauri/hibiki-noto.key"
+            exit 1
+          fi
+          if grep -q "PENDING_GENERATE_WITH" src-tauri/tauri.conf.json; then
+            echo "::error::src-tauri/tauri.conf.json still holds the placeholder pubkey. Paste the public key that pnpm tauri signer generate printed."
+            exit 1
+          fi
+          APP_VERSION=$(jq -r .version src-tauri/tauri.conf.json)
+          if [ "v$APP_VERSION" != "$TAG" ]; then
+            echo "::error::The tag is $TAG but src-tauri/tauri.conf.json says $APP_VERSION. A tag that disagrees with the app version makes every install download the same update forever."
+            exit 1
+          fi
+
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Ad-hoc signature: enough for macOS to run the app, and not an Apple
+          # signature or a notarization.
+          APPLE_SIGNING_IDENTITY: "-"
+          MACOSX_DEPLOYMENT_TARGET: "13.0"
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ inputs.tag || github.ref_name }}
+          releaseName: hibiki-noto ${{ inputs.tag || github.ref_name }}
+          generateReleaseNotes: false
+          releaseBody: |
+            hibiki-noto is a local-first daily note app. It keeps one Markdown file per day, and it records the start time of each block as you write.
+
+            This build is not Apple code signed. macOS shows a "cannot verify developer" warning. To open the app, Control-click it and choose Open.
+
+            This build runs on Apple Silicon Macs only. To update, open Settings and press "Check for updates".
+          args: --target aarch64-apple-darwin --config src-tauri/tauri.release.conf.json
