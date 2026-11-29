@@ -39,7 +39,37 @@ exists in the folder before you type. If today's note is missing while you read
 an older note, a line at the top of the editor offers to create it. The dismiss
 button hides that line until you quit the app.
 
-## Requirements
+## Install the app
+
+Version 0.1.0 runs on an Apple Silicon Mac (M1 or later) with macOS 11 or
+later. Intel Macs and other platforms come in a later release.
+
+1. Open the releases page:
+   https://github.com/qunm00/hibiki-noto/releases/latest
+2. Download the file whose name ends in `_aarch64.dmg`.
+3. Open the dmg, then drag hibiki-noto into Applications.
+4. Eject the dmg, then open hibiki-noto from Applications.
+
+The build is not Apple code signed. On the first launch macOS warns that it
+cannot check the app. Open it this way:
+
+1. Control-click hibiki-noto in Applications.
+2. Choose Open.
+3. Choose Open in the warning.
+
+If the warning has no Open button, open System Settings, then Privacy and
+Security, then press Open Anyway. macOS remembers the choice, so later launches
+open with a normal double-click.
+
+On the first launch the app asks for a journal folder. Pick an empty folder, or
+one that already holds your notes. The app reads and writes only that folder. It
+then opens today's note and creates the file for today, named `YYYY-MM-DD.md`.
+
+To update the app, open Settings and press Check for updates. The app downloads
+the new version, checks its signature, installs it, and restarts. It does not
+check for updates on its own.
+
+## Requirements for development
 
 You need Node.js, pnpm, and Rust stable. On macOS you also need the Xcode
 command line tools. On Linux you need the Tauri system packages for your
@@ -48,7 +78,7 @@ distribution.
 When one folder serves both a Mac and a Linux sandbox, read `SETUP.md` first.
 It keeps each side from breaking the other's install.
 
-## Install
+## Install the toolchain
 
 Run this command in the repository root:
 
@@ -112,12 +142,8 @@ publishes the dmg, the updater payload, its signature, and `latest.json`. To
 build a tag that already exists, run the workflow by hand and give it the tag
 name.
 
-The build is not Apple code signed and not notarized. macOS shows the "cannot
-verify developer" warning on the first launch. To open the app, Control-click it
-and choose Open.
-
-The app looks for a new version only when you ask. Open Settings and press
-Check for updates.
+The build is not Apple code signed and not notarized, so the release notes and
+the README carry the Control-click rule for a first launch.
 
 ## Settings
 
