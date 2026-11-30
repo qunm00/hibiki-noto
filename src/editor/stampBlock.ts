@@ -2,6 +2,7 @@ import { Extension } from "@tiptap/core";
 import type { NodeType, Node as PMNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 import { formatTimeHm } from "../domain/dateTime";
+import { nothingAbove } from "./docText";
 
 /** The node name that `HibikiBlock` registers. The planner works on the schema by name. */
 const BLOCK_TYPE = "hibikiBlock";
@@ -32,14 +33,6 @@ export type StampAction =
   | { kind: "setTime"; blockPos: number }
   | { kind: "split"; pos: number }
   | { kind: "wrap"; from: number; to: number; timed: boolean };
-
-/** True when the text between a container's content start and the position is empty. */
-function nothingAbove(doc: PMNode, contentStart: number, pos: number): boolean {
-  if (pos <= contentStart) {
-    return true;
-  }
-  return doc.textBetween(contentStart, pos, "") === "";
-}
 
 /** The top-level node that strictly contains the position, with its offset. */
 function topLevelAt(doc: PMNode, pos: number): { node: PMNode; offset: number } | null {

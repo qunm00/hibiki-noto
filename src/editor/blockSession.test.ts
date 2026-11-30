@@ -19,8 +19,11 @@ describe("createBlockSession", () => {
     vi.useRealTimers();
   });
 
-  function setup(opts?: { debounceMs?: number; idleMs?: number }) {
-    const editor: Editor = createEditor({ element: document.createElement("div") });
+  function setup(opts?: { debounceMs?: number; idleMs?: number; content?: string }) {
+    const editor: Editor = createEditor({
+      element: document.createElement("div"),
+      content: opts?.content,
+    });
     const writeDay = vi.fn().mockResolvedValue(undefined);
     const journal: Journal = {
       pickFolder: vi.fn().mockResolvedValue(null),
@@ -111,39 +114,100 @@ describe("createBlockSession", () => {
     return (node.content ?? []).map(textOf).join("");
   }
 
+  function blocksOf(editor: Editor): JSONContent[] {
+    return (editor.getJSON().content ?? []).filter((node) => node.type === "hibikiBlock");
+  }
+
+  it("opens the new block at Enter without a blank paragraph above", () => {
+    vi.setSystemTime(new Date(2026, 10, 9, 9, 5, 0));
+    const { editor } = setup({
+      idleMs: 1000,
+      content: "<!-- hibiki: 09:00 -->\nFirst paragraph",
+    });
+
+    editor
+      .chain()
+      .focus()
+      .setTextSelection(editor.state.doc.content.size - 1)
+      .run();
+    vi.advanceTimersByTime(1500);
+    editor.chain().focus().splitBlock().run();
+    editor.chain().focus().insertContent("x").run();
+
+    const blocks = blocksOf(editor);
+    expect(blocks.length).toBe(2);
+    expect(blocks[0]?.attrs?.time).toBe("09:00");
+    expect(textOf(blocks[0])).toBe("First paragraph");
+    expect(blocks[1]?.attrs?.time).toBe("09:05");
+    expect(textOf(blocks[1])).toBe("x");
+    expect(blocks[1]?.content?.length).toBe(1);
+  });
+
+  it("opens the new block at a mid-paragraph Enter after idle", () => {
+    vi.setSystemTime(new Date(2026, 10, 9, 9, 5, 0));
+    const { editor } = setup({
+      idleMs: 1000,
+      content: "<!-- hibiki: 09:00 -->\nHelloworld",
+    });
+
+    editor.chain().focus().setTextSelection(7).run();
+    vi.advanceTimersByTime(1500);
+    editor.chain().focus().splitBlock().run();
+
+    const blocks = blocksOf(editor);
+    expect(blocks.length).toBe(2);
+    expect(textOf(blocks[0])).toBe("Hello");
+    expect(textOf(blocks[1])).toBe("world");
+    expect(blocks[1]?.attrs?.time).toBe("09:05");
+  });
+
+  it("takes an empty paragraph made before the pause into the new block", () => {
+    vi.setSystemTime(new Date(2026, 10, 9, 9, 5, 0));
+    const { editor } = setup({ idleMs: 1000 });
+
+    editor.chain().focus().insertContent("a").run();
+    editor.chain().focus().splitBlock().run();
+    vi.advanceTimersByTime(1500);
+    editor.chain().focus().insertContent("x").run();
+
+    const blocks = blocksOf(editor);
+    expect(blocks.length).toBe(2);
+    expect(textOf(blocks[0])).toBe("a");
+    expect(blocks[0]?.content?.length).toBe(1);
+    expect(textOf(blocks[1])).toBe("x");
+    expect(blocks[1]?.content?.length).toBe(1);
+  });
+
+  it("keeps the text in the block when nothing is above the caret", () => {
+    vi.setSystemTime(new Date(2026, 10, 9, 9, 5, 0));
+    const { editor } = setup({
+      idleMs: 1000,
+      content: "<!-- hibiki: 09:00 -->\nbc",
+    });
+
+    // The block is all there is, so a split would only copy an empty band
+    // into it. The text stays where the caret is.
+    editor.chain().focus().setTextSelection(2).run();
+    vi.advanceTimersByTime(1500);
+    editor.chain().focus().insertContent("x").run();
+
+    const blocks = blocksOf(editor);
+    expect(blocks.length).toBe(1);
+    expect(blocks[0]?.attrs?.time).toBe("09:00");
+    expect(textOf(blocks[0])).toBe("xbc");
+  });
+
   it("splits a block on a mid-block insertion after idle", () => {
     vi.setSystemTime(new Date(2026, 10, 9, 9, 5, 0));
-    const editor: Editor = createEditor({
-      element: document.createElement("div"),
-      content: "<!-- hibiki: 09:00 -->\nFirst paragraph\n\nSecond paragraph",
-    });
-    const writeDay = vi.fn().mockResolvedValue(undefined);
-    const journal: Journal = {
-      pickFolder: vi.fn().mockResolvedValue(null),
-      readDay: vi.fn().mockResolvedValue(""),
-      writeDay,
-      ensureDay: vi.fn().mockResolvedValue(false),
-      listDays: vi.fn().mockResolvedValue([]),
-      normalizeLayout: vi.fn().mockResolvedValue(undefined),
-    };
-    const session = createBlockSession({
-      editor,
-      journal,
-      date: "2026-11-09",
-      debounceMs: 1000,
+    const { editor } = setup({
       idleMs: 1000,
-    });
-    cleanups.push(() => {
-      session.dispose();
-      editor.destroy();
+      content: "<!-- hibiki: 09:00 -->\nFirst paragraph\n\nSecond paragraph",
     });
 
     editor.chain().focus().setTextSelection(7).run();
     editor.chain().focus().insertContent("X").run();
 
-    const blocks = (editor.getJSON().content ?? []).filter(
-      (n) => n.type === "hibikiBlock",
-    );
+    const blocks = blocksOf(editor);
     expect(blocks.length).toBe(3);
     expect(blocks[0]?.attrs?.time).toBe("09:00");
     expect(blocks[1]?.attrs?.time).toBe("09:05");

@@ -9,6 +9,7 @@ import {
 } from "../domain/blockTiming";
 import { formatTimeHm } from "../domain/dateTime";
 import type { Journal } from "../services/journal";
+import { nothingAbove } from "./docText";
 import { STAMP_META } from "./stampBlock";
 
 /**
@@ -55,28 +56,26 @@ export function createBlockSession(args: {
       : "delete";
   }
 
-  function insertionInfo(
-    transaction: Transaction,
-  ): { pos: number; length: number } | null {
+  function insertionInfo(transaction: Transaction): { from: number; to: number } | null {
     for (const step of transaction.steps) {
       if (step instanceof ReplaceStep && step.from === step.to) {
         return {
-          pos: transaction.mapping.map(step.from, -1),
-          length: step.slice.size,
+          from: transaction.mapping.map(step.from, -1),
+          to: transaction.mapping.map(step.from, 1),
         };
       }
     }
     return null;
   }
 
-  function openBlockAt(pos: number, length: number, time: string) {
+  function openBlockAt(from: number, to: number, time: string) {
     const { state } = editor;
-    const $pos = state.doc.resolve(pos);
+    const $from = state.doc.resolve(from);
     const hibikiType = state.schema.nodes.hibikiBlock;
 
     let hibikiDepth = 0;
-    for (let d = $pos.depth; d >= 1; d--) {
-      if ($pos.node(d).type === hibikiType) {
+    for (let d = $from.depth; d >= 1; d--) {
+      if ($from.node(d).type === hibikiType) {
         hibikiDepth = d;
         break;
       }
@@ -85,27 +84,51 @@ export function createBlockSession(args: {
     if (hibikiDepth === 0) {
       editor.chain().focus().wrapIn(hibikiType, { time }).run();
       removeTrailingEmptyParagraph();
-    } else {
-      const oldTime = ($pos.node(hibikiDepth).attrs.time as string | null) ?? null;
-      const tr = state.tr;
-      tr.split(pos, $pos.depth, [{ type: hibikiType, attrs: { time } }]);
-
-      // A mid-block insertion splits three ways: the text before and after the
-      // inserted text keeps the old time, and the inserted text gets the new
-      // time. When the insertion is at the end of the block there is nothing
-      // after it, so the second split would only add an empty block.
-      const hasContentAfter =
-        length > 0 &&
-        state.doc.textBetween(pos + length, $pos.end(hibikiDepth)).trim().length > 0;
-      if (hasContentAfter) {
-        const afterInsert = tr.mapping.map(pos + length, -1);
-        const $after = tr.doc.resolve(afterInsert);
-        tr.split(afterInsert, $after.depth, [
-          { type: hibikiType, attrs: { time: oldTime } },
-        ]);
-      }
-      editor.view.dispatch(tr);
+      return;
     }
+
+    // A block split, such as Enter, already made a textblock out of the
+    // insertion. Splitting the block at the old caret would copy that empty
+    // textblock into the block above, so the boundary goes at the start of
+    // the textblock that holds the text instead. The same holds for typing
+    // into a textblock that is still empty.
+    const $to = state.doc.resolve(to);
+    const textblockDepth = $to.depth;
+    if (
+      textblockDepth === hibikiDepth + 1 &&
+      $to.node(textblockDepth).isTextblock &&
+      nothingAbove(state.doc, $to.start(textblockDepth), from)
+    ) {
+      const start = $to.before(textblockDepth);
+      // Nothing to keep above the textblock: the text already belongs to this
+      // block, and an empty block above it would break the schema.
+      if (start > $from.start(hibikiDepth)) {
+        const tr = state.tr.split(start, hibikiDepth, [
+          { type: hibikiType, attrs: { time } },
+        ]);
+        editor.view.dispatch(tr);
+      }
+      return;
+    }
+
+    const oldTime = ($from.node(hibikiDepth).attrs.time as string | null) ?? null;
+    const tr = state.tr;
+    tr.split(from, $from.depth, [{ type: hibikiType, attrs: { time } }]);
+
+    // A mid-block insertion splits three ways: the text before and after the
+    // inserted text keeps the old time, and the inserted text gets the new
+    // time. When the insertion is at the end of the block there is nothing
+    // after it, so the second split would only add an empty block.
+    const hasContentAfter =
+      to > from && state.doc.textBetween(to, $from.end(hibikiDepth)).trim().length > 0;
+    if (hasContentAfter) {
+      const afterInsert = tr.mapping.map(to, -1);
+      const $after = tr.doc.resolve(afterInsert);
+      tr.split(afterInsert, $after.depth, [
+        { type: hibikiType, attrs: { time: oldTime } },
+      ]);
+    }
+    editor.view.dispatch(tr);
   }
 
   // `wrapIn` at the end of the document leaves a trailing empty paragraph for
@@ -141,7 +164,7 @@ export function createBlockSession(args: {
       ) {
         applying = true;
         try {
-          openBlockAt(info.pos, info.length, formatTimeHm(new Date(current)));
+          openBlockAt(info.from, info.to, formatTimeHm(new Date(current)));
         } finally {
           applying = false;
         }
